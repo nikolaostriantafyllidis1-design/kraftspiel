@@ -1,7 +1,7 @@
 // Offline-Speicher der App. Liegt im Wurzelordner der App und gilt nur für diesen Ordner.
 
 // <fassung> Dieser Block kommt aus werkzeug/fassung.mjs, nicht von Hand ändern.
-const FASSUNG = 'f520b7e5ef54';
+const FASSUNG = '7e511c6134ec';
 const DATEIEN = [
   'app.webmanifest',
   'css/app.css',
@@ -9,6 +9,7 @@ const DATEIEN = [
   'js/ansichten/mehr.js',
   'js/app.js',
   'js/fassung-melden.js',
+  'js/rechnen.js',
   'schriften/OFL-lexend.txt',
   'schriften/lexend.woff2',
   'symbole/symbol-180.png',
