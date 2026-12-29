@@ -1,0 +1,170 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Muster C: Tastenfeld</title>
+<link rel="icon" href="data:,">
+<style>
+@font-face { font-family: "Martian Mono"; font-weight: 300 800; font-stretch: 75% 112.5%; src: url(schriften/martian-mono.woff2) format("woff2") }
+:root { --platte: #d9dad5; --graphit: #26282a; --taste: #44474a; --signal: #ff6d2e; --leise: #55574f }
+* { box-sizing: border-box; margin: 0 }
+[hidden] { display: none !important }
+html { background: var(--platte); -webkit-text-size-adjust: 100% }
+body { max-width: 430px; margin: 0 auto; height: 100dvh; background: var(--platte); color: var(--graphit); display: flex; flex-direction: column;
+  font: 400 14px/1.4 "Martian Mono", monospace; font-stretch: 80% }
+button { font: inherit; font-stretch: inherit; color: inherit; background: none; border: 0; padding: 0; cursor: pointer; touch-action: manipulation }
+:focus-visible { outline: 3px solid var(--signal); outline-offset: 1px }
+
+header { display: flex; justify-content: space-between; align-items: center; padding: 0 0 0 14px; color: var(--leise) }
+header button { min-height: 48px; padding: 0 14px; color: var(--graphit); font-weight: 600 }
+main { flex: 1; min-height: 0; overflow-y: auto; scrollbar-width: none; padding: 0 14px 14px }
+section { margin-bottom: 14px }
+h2 { font: 600 15px/1.3 "Martian Mono", monospace; font-stretch: 80%; margin-bottom: 6px }
+.reihe { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px }
+.reihe button { min-height: 74px; padding-top: 12px; border: 2px dashed #83857d; border-radius: 4px; display: grid; align-content: center; justify-items: center; font-weight: 300; font-size: 14px; color: var(--leise); position: relative }
+.reihe b { font-size: clamp(16px, 4.9vw, 19px); line-height: 1.25; font-weight: 300 }
+.reihe .fertig { background: var(--graphit); border: 2px solid var(--graphit); color: #fff; font-weight: 500 }
+.reihe .fertig b { font-weight: 600 }
+.reihe .eigen b, .reihe .eigen { font-weight: 600; color: var(--graphit) }
+.reihe .fertig.eigen, .reihe .fertig.eigen b { color: #fff }
+.reihe i { position: absolute; left: 5px; top: 3px; font-style: normal; font-size: 12px; font-weight: 600 }
+.reihe svg { position: absolute; right: 4px; top: 4px; width: 13px }
+.reihe [aria-current="true"] { background: #fff; border: 4px solid var(--signal); color: var(--graphit) }
+.reihe [aria-current="true"].fertig, .reihe [aria-current="true"].fertig b { color: var(--graphit) }
+.neu { min-height: 48px; font-weight: 600; text-decoration: underline; text-underline-offset: 5px }
+
+footer { background: var(--graphit); color: #fff; padding: 0 10px calc(10px + env(safe-area-inset-bottom)) }
+#pause { display: flex; align-items: center; gap: 2px; min-height: 52px; margin: 0 -10px; padding: 0 6px 0 14px; background: #141516 }
+#uhr { font-size: 24px; font-weight: 600; min-width: 74px }
+#bloecke { flex: 1; display: flex; gap: 2px; height: 16px; margin-right: 4px }
+#bloecke span { flex: 1; background: #3a3d40 }
+#bloecke .an { background: var(--signal) }
+#pause button { min-width: 48px; height: 48px; font-weight: 600; font-size: 13px }
+#pause #ende { padding: 0 8px }
+#pause.vorbei { background: var(--signal); color: #141516 }
+#pause.vorbei #uhr { flex: 1; font-size: 22px }
+#pause.vorbei #bloecke, #pause.vorbei .stell { display: none }
+#pause.aus > * { visibility: hidden }
+
+.fenster { display: grid; grid-template-columns: 54px 1.7fr 1fr; gap: 6px; padding: 8px 0 0 }
+.fenster button { background: #f4f4ef; color: var(--graphit); border-radius: 4px; height: 100px; padding: 3px 6px 4px; display: grid; justify-items: end; align-content: space-between; border: 4px solid #f4f4ef; overflow: hidden }
+.fenster [aria-pressed="true"] { border-color: var(--signal) }
+.fenster #artwechsel { background: none; border: 2px solid #7d8184; color: #fff; justify-items: center; align-content: center; font-size: 13px; font-weight: 600; padding: 0 }
+.fenster #artwechsel strong { font-size: 24px; line-height: 1.2 }
+.fenster b { font-size: clamp(36px, 11.8vw, 48px); line-height: 1.2; font-weight: 700; letter-spacing: -.05em }
+.fenster .leer b { font-weight: 300; color: #6b6d66 }
+.fenster span { font-size: 12px; line-height: 1.3; color: var(--leise); white-space: nowrap }
+.tasten { display: grid; grid-template-columns: repeat(3, 1fr) 1.25fr; grid-auto-rows: clamp(48px, 7.2vh, 58px); gap: 6px; margin-top: 6px }
+.tasten button { background: var(--taste); border-radius: 4px; font-size: 22px; font-weight: 500 }
+.tasten button:active { background: #6a6e72 }
+#fertig { grid-area: 3 / 4 / 5 / 5; background: var(--signal) !important; color: #141516; font-size: 15px !important; font-weight: 700 !important; display: grid; place-content: center; justify-items: center }
+#fertig svg { width: 40px }
+</style>
+</head>
+<body>
+<header><span id="dauer"></span><button data-spaeter>Beenden</button></header>
+<main id="liste"></main>
+<footer>
+  <div id="pause"><div id="uhr" role="timer"></div><div id="bloecke" aria-hidden="true"></div><button class="stell" id="minus" aria-label="15 Sekunden weniger">−15</button><button class="stell" id="plus" aria-label="15 Sekunden mehr">+15</button><button id="ende" aria-label="Pause beenden">Weiter</button></div>
+  <div class="fenster"><button id="artwechsel"></button><button data-feld="kg"><span>kg</span><b></b><span class="alt"></span></button><button data-feld="wdh"><span>Wdh.</span><b></b><span class="alt"></span></button></div>
+  <div class="tasten" id="tasten"></div>
+</footer>
+<script src="muster.js"></script>
+<script>
+const M = Muster, $ = (id) => document.getElementById(id)
+let [a, b] = M.naechster(), feld = 'kg', frisch = true
+const fenster = [...document.querySelectorAll('.fenster [data-feld]')]
+const gehe = (u, i) => { a = u; b = i; feld = 'kg'; frisch = true; zeichne(); document.querySelector('[aria-current="true"]').scrollIntoView({ block: 'nearest' }) }
+
+const kacheln = M.uebungen.map((u, x) => {
+  const teil = document.createElement('section')
+  teil.innerHTML = '<h2></h2><div class="reihe"></div>'
+  teil.firstChild.textContent = u.name
+  $('liste').append(teil)
+  return u.saetze.map((s, y) => {
+    const k = document.createElement('button')
+    k.innerHTML = `<i></i>${M.HAKEN}<b></b><span></span>`
+    k.onclick = () => gehe(x, y)
+    teil.lastChild.append(k)
+    return k
+  })
+})
+$('liste').insertAdjacentHTML('beforeend', '<button class="neu" data-spaeter>Übung hinzufügen</button>')
+
+function zeichne() {
+  M.uebungen.forEach((u, x) => u.saetze.forEach((s, y) => {
+    const k = kacheln[x][y], kg = s.kg || M.vorschlag(u, y, 'kg'), wdh = s.wdh || M.vorschlag(u, y, 'wdh')
+    k.className = `${s.fertig ? 'fertig' : ''}${s.kg || s.wdh ? ' eigen' : ''}`
+    k.setAttribute('aria-current', x === a && y === b)
+    k.setAttribute('aria-label', `${u.name}, Satz ${M.nummer(u, y)}, ${kg} kg, ${wdh} Wiederholungen, ${s.fertig ? 'fertig' : 'offen'}`)
+    k.querySelector('i').textContent = M.nummer(u, y)
+    k.querySelector('svg').style.display = s.fertig ? '' : 'none'
+    k.querySelector('b').textContent = kg
+    k.querySelector('span').textContent = `× ${wdh}`
+  }))
+  const u = M.uebungen[a], s = u.saetze[b]
+  for (const w of fenster) {
+    const f = w.dataset.feld
+    w.querySelector('b').textContent = s[f] || M.vorschlag(u, b, f) || '–'
+    w.querySelector('.alt').textContent = `zuletzt ${s.alt ? String(s.alt[f]).replace('.', ',') : '–'}`
+    w.className = s[f] ? '' : 'leer'
+    w.setAttribute('aria-pressed', f === feld)
+  }
+  $('artwechsel').innerHTML = s.art === 'normal' ? `Satz<strong>${M.nummer(u, b)}</strong>` : 'Warm<strong>W</strong>'
+  $('artwechsel').setAttribute('aria-label', s.art === 'normal' ? `Satz ${M.nummer(u, b)}, als Aufwärmsatz zählen` : 'Aufwärmsatz, als normalen Satz zählen')
+  const weite = feld === 'kg' ? String(u.schritt).replace('.', ',') : '1'
+  $('mehr').textContent = `+${weite}`
+  $('weniger').textContent = `−${weite}`
+  $('fertig').innerHTML = s.fertig ? 'Zurück-<br>nehmen' : `${M.HAKEN}Fertig`
+}
+
+const taste = (z) => {
+  const u = M.uebungen[a], alt = frisch ? '' : u.saetze[b][feld]
+  if (z === '⌫') { frisch = false; return M.setze(u, b, feld, u.saetze[b][feld].slice(0, -1)) }
+  if (z === ',' && (feld === 'wdh' || alt.includes(','))) return
+  const neu = z === ',' ? (alt || '0') + ',' : (alt === '0' ? '' : alt) + z
+  if (!M.gueltig(feld, neu.replace(/,$/, ''))) return
+  frisch = false
+  M.setze(u, b, feld, neu)
+}
+const abhaken = () => {
+  const s = M.uebungen[a].saetze[b], war = s.fertig
+  if (s.kg.endsWith(',')) M.setze(M.uebungen[a], b, 'kg', s.kg.slice(0, -1))
+  M.haken(M.uebungen[a], b)
+  const weiter = M.naechster(a, b)
+  if (!war && s.fertig && weiter) gehe(...weiter)
+}
+const schritt = (r) => { M.schritt(M.uebungen[a], b, feld, r); frisch = true }
+for (const z of ['1', '2', '3', '+', '4', '5', '6', '−', '7', '8', '9', 'fertig', ',', '0', '⌫']) {
+  const k = document.createElement('button')
+  if (z === 'fertig') { k.id = 'fertig'; k.onclick = abhaken }
+  else { k.textContent = z; k.onclick = () => (z === '+' ? schritt(1) : z === '−' ? schritt(-1) : taste(z)) }
+  if (z === '+') k.id = 'mehr'
+  if (z === '−') k.id = 'weniger'
+  if (z === '⌫') k.setAttribute('aria-label', 'Letzte Ziffer löschen')
+  $('tasten').append(k)
+}
+fenster.forEach((w) => { w.onclick = () => { feld = w.dataset.feld; frisch = true; zeichne() } })
+$('artwechsel').onclick = () => M.wechsleArt(M.uebungen[a], b)
+document.addEventListener('keydown', (e) => {
+  if (/^\d$/.test(e.key)) taste(e.key)
+  else if (e.key === ',' || e.key === '.') taste(',')
+  else if (e.key === 'Backspace') taste('⌫')
+})
+
+$('bloecke').innerHTML = '<span></span>'.repeat(12)
+M.beobachte(zeichne)
+M.beobachtePause(({ zustand, uhr, anteil }) => {
+  $('pause').className = zustand
+  $('uhr').textContent = zustand === 'vorbei' ? 'Pause vorbei' : uhr
+  ;[...$('bloecke').children].forEach((x, i) => x.classList.toggle('an', i < Math.ceil(anteil * 12)))
+  $('dauer').textContent = `Brust, Trizeps ${M.dauer()}`
+})
+$('minus').onclick = () => M.pausePlus(-15)
+$('plus').onclick = () => M.pausePlus(15)
+$('ende').onclick = () => M.pauseStopp()
+M.starte()
+</script>
+</body>
+</html>

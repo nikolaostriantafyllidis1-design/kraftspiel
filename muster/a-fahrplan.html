@@ -1,0 +1,178 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Muster A: Fahrplan</title>
+<link rel="icon" href="data:,">
+<style>
+@font-face { font-family: "Barlow Condensed"; font-weight: 400; src: url(schriften/barlow-condensed-400.woff2) format("woff2") }
+@font-face { font-family: "Barlow Condensed"; font-weight: 600; src: url(schriften/barlow-condensed-600.woff2) format("woff2") }
+@font-face { font-family: "Barlow Condensed"; font-weight: 700; src: url(schriften/barlow-condensed-700.woff2) format("woff2") }
+@font-face { font-family: Barlow; font-weight: 400; src: url(schriften/barlow-400.woff2) format("woff2") }
+@font-face { font-family: Barlow; font-weight: 600; src: url(schriften/barlow-600.woff2) format("woff2") }
+:root { --tinte: #111; --gelb: #ffd21f; --grau: #5c5c58; --linie: #cfcfca; --fehler: #b3140c; --leiste: 84px }
+* { box-sizing: border-box; margin: 0 }
+[hidden] { display: none !important }
+html { background: #fff; -webkit-text-size-adjust: 100%; scrollbar-width: none }
+body { max-width: 430px; margin: 0 auto; min-height: 100dvh; background: #fff; color: var(--tinte);
+  font: 400 16px/1.3 Barlow, sans-serif; padding-bottom: calc(var(--leiste) + 24px + env(safe-area-inset-bottom)) }
+button { font: inherit; color: inherit; background: none; border: 0; padding: 0; cursor: pointer; touch-action: manipulation }
+:focus-visible { outline: 3px solid var(--tinte); outline-offset: -3px }
+
+header { display: flex; align-items: center; justify-content: space-between; padding: 10px 4px 10px 16px }
+header h1 { font: 600 17px/1.2 Barlow, sans-serif }
+header p { color: var(--grau); font-size: 15px }
+header button { min-height: 48px; padding: 0 12px; font-weight: 600; text-decoration: underline; text-underline-offset: 4px }
+
+section { margin-bottom: 28px }
+h2 { font: 700 30px/1.05 "Barlow Condensed", sans-serif; padding: 8px 16px 0; text-wrap: balance }
+.art { padding: 2px 16px 8px; color: var(--grau); font-size: 15px }
+ol { list-style: none; padding: 0; border-top: 3px solid var(--tinte) }
+
+.satz { display: grid; align-items: center; min-height: 58px; border-bottom: 1px solid var(--linie);
+  grid-template: "nr kg mal wdh alt haken" 57px / 48px 78px 20px 50px 1fr 68px }
+.nr { grid-area: nr; height: 100%; font: 600 20px "Barlow Condensed", sans-serif; color: var(--grau) }
+.kg { grid-area: kg } .wdh { grid-area: wdh }
+.mal { grid-area: mal; text-align: center; color: var(--grau); font-size: 18px }
+.alt { grid-area: alt; text-align: right; color: var(--grau); font: 400 16px/1.15 "Barlow Condensed", sans-serif }
+.alt b { display: block; font-weight: 400 }
+.feld { display: block; min-width: 0 }
+.feld span { display: none; font-size: 15px; line-height: 20px }
+input { display: block; width: 100%; height: 48px; border: 0; background: none; padding: 0; border-radius: 0; color: var(--tinte);
+  font: 700 calc(36px * var(--passt, 1))/48px "Barlow Condensed", sans-serif; font-variant-numeric: tabular-nums }
+.kg input { text-align: right }
+input::placeholder { color: #74746f; opacity: 1; font-weight: 400 }
+input:focus { outline: none; box-shadow: inset 0 -3px var(--tinte) }
+.fehlt input { box-shadow: inset 0 0 0 3px var(--fehler) }
+.haken { grid-area: haken; height: 100%; display: grid; place-items: center }
+.kasten { width: 34px; height: 34px; border: 2.5px solid var(--tinte); display: grid; place-items: center }
+.kasten svg { width: 26px; visibility: hidden }
+.fertig .kasten { background: var(--tinte); color: #fff }
+.fertig .kasten svg { visibility: visible }
+
+/* Der Satz, der dran ist */
+.dran { background: var(--gelb); border-bottom: 0;
+  grid-template: "nr kg mal wdh haken" 104px "altk altk altk altk haken" 34px / 48px minmax(0, 1.9fr) 20px minmax(0, 1fr) 96px }
+.dran .nr { color: var(--tinte); font-size: 28px; font-weight: 700; align-self: start; height: 84px }
+.dran .feld { align-self: start }
+.dran .feld span { display: block }
+.dran .kg span { text-align: right; padding-right: 2px }
+.dran .wdh span { padding-left: 2px }
+.dran input { height: 84px; font-size: calc(clamp(62px, 20vw, 84px) * var(--passt, 1)); line-height: 84px; letter-spacing: -.01em }
+.dran input::placeholder { color: #6d5a08 }
+.dran .mal { color: var(--tinte); font-size: 24px; align-self: start; line-height: 90px }
+.dran .alt { grid-area: altk; align-self: start; text-align: left; color: var(--tinte); font: 400 16px/1.3 Barlow, sans-serif; padding: 2px 0 0 16px }
+.dran .alt b { display: inline; font-weight: 600 }
+.dran .kasten { width: 72px; height: 88px; border-width: 4px; background: #fff }
+.dran .kasten svg { width: 52px; visibility: visible; color: #b9b9b3 }
+
+.neu { display: block; width: calc(100% - 32px); margin: 0 16px; min-height: 56px; border: 2px solid var(--tinte); font-weight: 600 }
+
+#pause { position: fixed; inset: auto 0 0; max-width: 430px; margin: 0 auto; background: var(--tinte); color: #fff; padding-bottom: env(safe-area-inset-bottom) }
+#rest { height: 8px; background: var(--gelb); transform-origin: left }
+#pause > div:last-child { display: flex; align-items: center; height: 76px; padding: 0 8px 0 16px; gap: 6px }
+#uhr { flex: 1; font: 600 58px/1 "Barlow Condensed", sans-serif; font-variant-numeric: tabular-nums }
+#pause button { min-width: 52px; height: 52px; border: 2px solid #8a8a85; font-weight: 600 }
+#pause #ende { padding: 0 12px; background: #fff; color: var(--tinte); border-color: #fff }
+#pause.vorbei { background: var(--gelb); color: var(--tinte); border-top: 6px solid var(--tinte) }
+#pause.vorbei #rest, #pause.vorbei .stell { display: none }
+#pause.vorbei #uhr { font-size: 46px }
+#pause.vorbei #ende { background: var(--tinte); color: #fff; border-color: var(--tinte) }
+#hinweis { position: fixed; inset: 0 0 auto; max-width: 430px; margin: 0 auto; background: var(--tinte); color: #fff; padding: 18px 16px; z-index: 2 }
+</style>
+</head>
+<body>
+<header><div><h1>Brust und Trizeps</h1><p id="dauer"></p></div><button data-spaeter>Beenden</button></header>
+<main id="liste"></main>
+<button class="neu" data-spaeter>Übung hinzufügen</button>
+<div id="pause" hidden>
+  <div id="rest"></div>
+  <div><div id="uhr" role="timer"></div><button class="stell" id="minus" aria-label="15 Sekunden weniger">−15</button><button class="stell" id="plus" aria-label="15 Sekunden mehr">+15</button><button id="ende">Weiter</button></div>
+</div>
+<script src="muster.js"></script>
+<script>
+const M = Muster, $ = (id) => document.getElementById(id), zeilen = []
+let stelle = M.naechster()
+
+M.uebungen.forEach((u, a) => {
+  const teil = document.createElement('section')
+  teil.innerHTML = '<h2></h2><p class="art"></p><ol></ol>'
+  teil.querySelector('h2').textContent = u.name
+  teil.querySelector('.art').textContent = `${u.geraet}, Pause ${Math.floor(u.pauseSek / 60)}:${String(u.pauseSek % 60).padStart(2, '0')}`
+  u.saetze.forEach((s, b) => teil.querySelector('ol').append(baueZeile(u, a, s, b)))
+  $('liste').append(teil)
+})
+
+function baueZeile(u, a, s, b) {
+  const li = document.createElement('li')
+  li.innerHTML = `<button class="nr"></button>
+    <label class="feld kg"><input type="text" inputmode="decimal" autocomplete="off" aria-label="Gewicht in kg"><span>kg</span></label>
+    <span class="mal" aria-hidden="true">×</span>
+    <label class="feld wdh"><input type="text" inputmode="numeric" autocomplete="off" aria-label="Wiederholungen"><span>Wdh.</span></label>
+    <span class="alt">zuletzt <b></b></span>
+    <button class="haken"><span class="kasten">${M.HAKEN}</span></button>`
+  li.querySelector('.nr').onclick = () => M.wechsleArt(u, b)
+  li.querySelector('.haken').onclick = () => {
+    const fehlt = M.haken(u, b)
+    fehlt.forEach((f) => li.querySelector('.' + f).classList.add('fehlt'))
+    if (fehlt.length) return li.querySelector(`.${fehlt[0]} input`).focus()
+    if (s.fertig) { stelle = M.naechster(a, b); zeichne(); zeigeStelle() }
+  }
+  for (const f of ['kg', 'wdh']) {
+    const feld = li.querySelector(`.${f} input`)
+    feld.onfocus = () => feld.select()
+    feld.oninput = () => { feld.parentNode.classList.remove('fehlt'); M.setze(u, b, f, feld.value) }
+    feld.onblur = () => { M.verlassen(u, b); feld.parentNode.classList.toggle('fehlt', feld.value !== '' && !M.gueltig(f, feld.value)) }
+    feld.onkeydown = (e) => { if (e.key === 'Enter') feld.blur() }
+  }
+  zeilen.push({ li, u, a, s, b })
+  return li
+}
+
+function zeichne() {
+  if (!stelle || M.uebungen[stelle[0]].saetze[stelle[1]].fertig) stelle = M.naechster()
+  const erste = M.naechster()
+  if (stelle && erste && erste[0] === stelle[0] && erste[1] < stelle[1]) stelle = erste
+  for (const { li, u, a, s, b } of zeilen) {
+    const dran = Boolean(stelle) && stelle[0] === a && stelle[1] === b
+    li.className = `satz${s.fertig ? ' fertig' : ''}${dran ? ' dran' : ''}`
+    const nr = li.querySelector('.nr')
+    nr.textContent = M.nummer(u, b)
+    nr.setAttribute('aria-label', s.art === 'normal' ? `Satz ${nr.textContent}, als Aufwärmsatz zählen` : 'Aufwärmsatz, als normalen Satz zählen')
+    li.querySelector('.alt b').textContent = M.letztes(s)
+    for (const f of ['kg', 'wdh']) {
+      const feld = li.querySelector(`.${f} input`)
+      feld.placeholder = M.vorschlag(u, b, f)
+      if (feld.value !== s[f]) feld.value = s[f]
+      // Lange Zahlen werden kleiner statt abgeschnitten, die Zeile bleibt gleich hoch
+      const breite = [...(feld.value || feld.placeholder)].reduce((n, z) => n + (/\d/.test(z) ? 1 : 0.5), 0)
+      feld.style.setProperty('--passt', Math.min(1, (f === 'kg' ? 4 : dran ? 2.1 : 3) / breite))
+    }
+    const h = li.querySelector('.haken')
+    h.setAttribute('aria-pressed', s.fertig)
+    h.setAttribute('aria-label', s.fertig ? 'Haken zurücknehmen' : 'Satz fertig')
+  }
+}
+function zeigeStelle() {
+  const z = stelle && zeilen.find((x) => x.a === stelle[0] && x.b === stelle[1])
+  if (!z) return
+  const unten = z.li.getBoundingClientRect().bottom - (innerHeight - 110)
+  if (unten > 0) scrollBy({ top: unten + 60, behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' })
+}
+
+M.beobachte(zeichne)
+M.beobachtePause(({ zustand, uhr, anteil }) => {
+  $('pause').hidden = zustand === 'aus'
+  $('pause').className = zustand
+  $('uhr').textContent = zustand === 'vorbei' ? 'Pause vorbei' : uhr
+  $('rest').style.transform = `scaleX(${anteil})`
+  $('dauer').textContent = `läuft seit ${M.dauer()}`
+})
+$('minus').onclick = () => M.pausePlus(-15)
+$('plus').onclick = () => M.pausePlus(15)
+$('ende').onclick = () => M.pauseStopp()
+M.starte()
+</script>
+</body>
+</html>

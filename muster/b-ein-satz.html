@@ -1,0 +1,157 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Muster B: Ein Satz</title>
+<link rel="icon" href="data:,">
+<style>
+@font-face { font-family: Lexend; font-weight: 300 700; src: url(schriften/lexend.woff2) format("woff2") }
+:root { --grund: #12211c; --pegel: #22463a; --text: #f3f1e7; --leise: #b3c6bc; --vorschlag: #9db5a9; --taste: #f3f1e7; --aufTaste: #12211c; --rand: #58756a; --fehler: #ffb4a2 }
+body.vorbei { --grund: #f4c750; --pegel: #f4c750; --text: #17150c; --leise: #4c3f10; --vorschlag: #6a5815; --taste: #17150c; --aufTaste: #f4c750; --rand: #8a7222; --fehler: #8c1206 }
+* { box-sizing: border-box; margin: 0 }
+[hidden] { display: none !important }
+html { background: var(--grund); -webkit-text-size-adjust: 100%; scrollbar-width: none }
+body { position: relative; max-width: 430px; margin: 0 auto; min-height: 100dvh; background: var(--grund); color: var(--text); overflow-x: hidden;
+  font: 400 16px/1.35 Lexend, sans-serif; display: flex; flex-direction: column; padding: 0 16px env(safe-area-inset-bottom) }
+/* Der Pegel sinkt mit der Pause: die Restzeit ist auch vom Boden aus zu sehen */
+#pegel { position: fixed; inset: 0; max-width: 430px; margin: 0 auto; background: var(--pegel); transform-origin: bottom; z-index: 0 }
+body > :not(#pegel, #hinweis) { position: relative; z-index: 1 }
+button { font: inherit; color: inherit; background: none; border: 0; padding: 0; cursor: pointer; touch-action: manipulation }
+:focus-visible { outline: 3px solid var(--text); outline-offset: 2px }
+
+header { display: flex; justify-content: space-between; align-items: center; font-size: 15px; color: var(--leise); min-height: 52px }
+header button { min-height: 48px; padding: 0 0 0 16px; color: var(--text) }
+.wahl { display: grid; grid-template-columns: 48px 1fr 48px; align-items: center; margin: 0 -12px }
+.wahl button { height: 56px; font-size: 30px; font-weight: 300 }
+.wahl button:disabled { opacity: .3 }
+.wahl div { text-align: center; min-height: 72px; display: grid; align-content: center }
+h1 { font: 600 22px/1.2 Lexend, sans-serif; text-wrap: balance }
+.wahl p { color: var(--leise); font-size: 15px }
+
+#saetze { display: flex; gap: 8px; margin: 8px 0 0; overflow-x: auto; scrollbar-width: none }
+#saetze button { flex: 1 0 66px; min-height: 58px; border-bottom: 3px solid var(--rand); font-size: 14px; color: var(--leise); display: grid; align-content: center; justify-items: center; gap: 1px }
+#saetze b { font-weight: 600; font-size: 15px; color: var(--text); display: flex; gap: 4px; align-items: center }
+#saetze svg { width: 15px }
+#saetze [aria-current="false"] { padding-bottom: 3px }
+#saetze [aria-current="true"] { border-bottom: 6px solid var(--text) }
+
+.zahlen { flex: 1; display: grid; align-content: space-evenly; padding: 4px 0 }
+.zeile { display: grid; grid-template-columns: 60px 1fr 60px; align-items: center }
+.zeile > button { height: 60px; border: 2px solid var(--rand); border-radius: 50%; font-size: 30px; line-height: 1; font-weight: 300 }
+.zeile label { display: block; text-align: center; min-width: 0 }
+input { --gross: clamp(76px, min(26vw, 14.5vh), 118px); width: 100%; border: 0; background: none; color: var(--text); text-align: center; padding: 0; border-radius: 0; height: calc(var(--gross) * 1.08);
+  font: 600 calc(var(--gross) * var(--passt, 1))/calc(var(--gross) * 1.08) Lexend, sans-serif; letter-spacing: -.045em; font-variant-numeric: tabular-nums }
+input::placeholder { color: var(--vorschlag); opacity: 1; font-weight: 300 }
+input:focus { outline: none; box-shadow: inset 0 -3px var(--text) }
+.fehlt input { box-shadow: inset 0 -5px var(--fehler) }
+.zeile span { display: block; color: var(--leise); font-size: 15px }
+#alt { text-align: center; padding: 6px 0 12px; color: var(--text) }
+
+#haupt { min-height: 80px; border-radius: 14px; background: var(--taste); color: var(--aufTaste); font-weight: 600; font-size: 21px; display: flex; align-items: center; justify-content: center; gap: 12px }
+#haupt svg { width: 28px }
+#haupt.zurueck { background: none; color: var(--text); border: 2px solid var(--rand) }
+
+#pause { display: flex; align-items: center; min-height: 72px; gap: 4px }
+#uhr { flex: 1; font-size: 34px; font-weight: 500; font-variant-numeric: tabular-nums }
+#pause button { min-width: 56px; height: 52px; font-weight: 500 }
+.vorbei .stell { display: none }
+.vorbei #uhr { font-size: 28px; font-weight: 600 }
+@media (max-height: 700px) {
+  header { min-height: 48px }
+  .wahl div { min-height: 56px } h1 { font-size: 19px }
+  #saetze { margin-top: 0 } #saetze button { min-height: 52px }
+  input { --gross: clamp(58px, 10.6vh, 74px) }
+  .zeile > button { height: 56px } .zeile { grid-template-columns: 56px 1fr 56px }
+  #alt { padding: 2px 0 6px } #haupt { min-height: 68px } #pause { min-height: 60px }
+}
+#hinweis { position: fixed; inset: 0 0 auto; max-width: 430px; margin: 0 auto; background: #f3f1e7; color: #12211c; padding: 18px 16px; z-index: 3 }
+</style>
+</head>
+<body>
+<div id="pegel"></div>
+<header><span id="dauer"></span><button data-spaeter>Beenden</button></header>
+<nav class="wahl" aria-label="Übung wechseln">
+  <button id="vor" aria-label="Vorige Übung">‹</button>
+  <div><h1 id="name"></h1><p id="art"></p></div>
+  <button id="nach" aria-label="Nächste Übung">›</button>
+</nav>
+<div id="saetze"></div>
+<main class="zahlen">
+  <div class="zeile" data-feld="kg"><button aria-label="Weniger Gewicht">−</button><label><input type="text" inputmode="decimal" autocomplete="off"><span></span></label><button aria-label="Mehr Gewicht">+</button></div>
+  <div class="zeile" data-feld="wdh"><button aria-label="Eine Wiederholung weniger">−</button><label><input type="text" inputmode="numeric" autocomplete="off"><span></span></label><button aria-label="Eine Wiederholung mehr">+</button></div>
+</main>
+<p id="alt"></p>
+<button id="haupt"></button>
+<div id="pause"><div id="uhr" role="timer"></div><button class="stell" id="minus" aria-label="15 Sekunden weniger">−15</button><button class="stell" id="plus" aria-label="15 Sekunden mehr">+15</button><button id="ende">Weiter</button></div>
+<script src="muster.js"></script>
+<script>
+const M = Muster, $ = (id) => document.getElementById(id)
+let [a, b] = M.naechster()
+const felder = Object.fromEntries([...document.querySelectorAll('.zeile')].map((z) => [z.dataset.feld, z]))
+const gehe = (u, i) => { document.activeElement.blur(); a = u; b = i; zeichne() }
+
+for (const [f, zeile] of Object.entries(felder)) {
+  const feld = zeile.querySelector('input'), [minus, plus] = zeile.querySelectorAll('button')
+  minus.onclick = () => M.schritt(M.uebungen[a], b, f, -1)
+  plus.onclick = () => M.schritt(M.uebungen[a], b, f, 1)
+  feld.onfocus = () => feld.select()
+  feld.oninput = () => { zeile.classList.remove('fehlt'); M.setze(M.uebungen[a], b, f, feld.value) }
+  feld.onblur = () => { M.verlassen(M.uebungen[a], b); zeile.classList.toggle('fehlt', feld.value !== '' && !M.gueltig(f, feld.value)) }
+  feld.onkeydown = (e) => { if (e.key === 'Enter') feld.blur() }
+}
+
+function zeichne() {
+  const u = M.uebungen[a], s = u.saetze[b], nr = M.nummer(u, b)
+  $('name').textContent = u.name
+  $('art').textContent = `${u.geraet}, Übung ${a + 1} von ${M.uebungen.length}`
+  $('vor').disabled = a === 0
+  $('nach').disabled = a === M.uebungen.length - 1
+  $('saetze').replaceChildren(...u.saetze.map((x, i) => {
+    const k = document.createElement('button')
+    const n = M.nummer(u, i)
+    k.innerHTML = `<b>${n === 'W' ? 'Warm' : 'Satz ' + n}${x.fertig ? M.HAKEN : ''}</b><span></span>`
+    k.querySelector('span').textContent = x.fertig ? `${x.kg} × ${x.wdh}` : 'offen'
+    k.setAttribute('aria-current', i === b)
+    k.onclick = () => (i === b ? M.wechsleArt(u, i) : gehe(a, i))
+    return k
+  }))
+  for (const [f, zeile] of Object.entries(felder)) {
+    const feld = zeile.querySelector('input'), einheit = f === 'kg' ? 'kg' : 'Wdh.'
+    feld.placeholder = M.vorschlag(u, b, f)
+    if (feld.value !== s[f]) feld.value = s[f]
+    // Lange Zahlen werden kleiner statt abgeschnitten, die Zeile bleibt gleich hoch
+    const breite = [...(feld.value || feld.placeholder)].reduce((n, z) => n + (/\d/.test(z) ? 1 : 0.5), 0)
+    feld.style.setProperty('--passt', Math.min(1, 3.9 / breite))
+    zeile.querySelector('span').textContent = s[f] ? einheit : `${einheit}, Vorschlag`
+  }
+  $('alt').textContent = `Letztes Mal ${M.letztes(s)}`
+  $('haupt').className = s.fertig ? 'zurueck' : ''
+  $('haupt').innerHTML = s.fertig ? 'Haken zurücknehmen' : `${M.HAKEN}<span>${nr === 'W' ? 'Aufwärmsatz' : 'Satz ' + nr} fertig</span>`
+}
+$('haupt').onclick = () => {
+  const s = M.uebungen[a].saetze[b], war = s.fertig, fehlt = M.haken(M.uebungen[a], b)
+  fehlt.forEach((f) => felder[f].classList.add('fehlt'))
+  if (fehlt.length) return felder[fehlt[0]].querySelector('input').focus()
+  const weiter = M.naechster(a, b)
+  if (!war && s.fertig && weiter) gehe(...weiter)
+}
+const ersterOffene = (i) => Math.max(0, M.uebungen[i].saetze.findIndex((s) => !s.fertig))
+$('vor').onclick = () => gehe(a - 1, ersterOffene(a - 1))
+$('nach').onclick = () => gehe(a + 1, ersterOffene(a + 1))
+
+M.beobachte(zeichne)
+M.beobachtePause(({ zustand, uhr, anteil }) => {
+  document.body.className = zustand
+  $('uhr').textContent = zustand === 'vorbei' ? 'Pause vorbei' : uhr
+  $('pause').style.visibility = zustand === 'aus' ? 'hidden' : 'visible'
+  $('pegel').style.transform = `scaleY(${anteil})`
+  $('dauer').textContent = `Brust und Trizeps, ${M.dauer()}`
+})
+$('minus').onclick = () => M.pausePlus(-15)
+$('plus').onclick = () => M.pausePlus(15)
+$('ende').onclick = () => M.pauseStopp()
+M.starte()
+</script>
+</body>
+</html>
