@@ -149,9 +149,45 @@ try {
     await wechsel(seite);
   });
 
+  await schritt('Übungen: Suche, Filter, eigene Übung sofort da, Name bleibt Text, Zurück führt nicht ins Formular', async () => {
+    const treffer = () => seite.locator('#treffer b').allTextContents();
+    await seite.click('nav >> text=Mehr');
+    await seite.click('#mehr >> text=Übungen');
+    assert.equal(await seite.textContent('nav [aria-current]'), 'Mehr');
+    const alle = (await treffer()).length;
+    await seite.fill('#suchtext', 'bank');
+    assert.equal((await treffer())[0], 'Bankdrücken');
+    await seite.selectOption('#suchmuskel', 'waden');
+    assert.deepEqual(await treffer(), []);
+    assert.match(await seite.textContent('#trefferzahl'), /Nichts gefunden/);
+    await seite.selectOption('#suchmuskel', '');
+
+    const boese = '<img src=x onerror=alert(1)>';
+    await seite.fill('#suchtext', boese);
+    await seite.click('#neu-oeffnen');
+    assert.equal(await seite.inputValue('#neu-name'), boese);
+    await seite.click('#neu button');
+    assert.match(await seite.textContent('#neu-fehler'), /Muskel/);
+    await seite.selectOption('#neu-muskel', 'brust');
+    await seite.fill('#neu-name', ' bankDRÜCKEN ');
+    await seite.click('#neu button');
+    assert.equal(await seite.textContent('#neu-fehler'), '„Bankdrücken“ gibt es schon.');
+    await seite.fill('#neu-name', boese);
+    await seite.click('#neu button');
+    await seite.waitForSelector('#uebungen:not([hidden])', { timeout: 5000 });
+    assert.deepEqual(await treffer(), [boese]);
+    assert.equal(await seite.locator('#treffer img').count(), 0);
+    await seite.goBack();
+    assert.equal(await seite.isVisible('#titel-uebungen'), true);
+
+    await seite.reload();
+    await seite.waitForFunction((n) => document.querySelectorAll('#treffer li').length === n, alle + 1, { timeout: 5000 });
+    await seite.click('nav >> text=Training');
+  });
+
   const BILDER = process.argv[2];
   const masse = (s) => s.evaluate(() => {
-    const flaechen = [...document.querySelectorAll('a, button, input, textarea')].map((x) => x.getBoundingClientRect()).filter((r) => r.width);
+    const flaechen = [...document.querySelectorAll('a, button, input, select, textarea')].map((x) => x.getBoundingClientRect()).filter((r) => r.width);
     return { quer: document.documentElement.scrollWidth - innerWidth, tipp: Math.min(...flaechen.flatMap((r) => [r.width, r.height])) };
   });
   await schritt('Drei Reiter: Wechsel, Zurück, Neuladen, je nur ein Bereich', async () => {
@@ -173,7 +209,7 @@ try {
     const s = await oeffne();
     for (const [breite, hoehe] of [[320, 568], [375, 667], [390, 844], [430, 932], [1280, 800]]) {
       await s.setViewportSize({ width: breite, height: hoehe });
-      for (const ziel of ['#training', '#verlauf', '#mehr', 'testseite.html']) {
+      for (const ziel of ['#training', '#verlauf', '#mehr', '#uebungen', '#uebung-neu', 'testseite.html']) {
         await s.goto(`http://127.0.0.1:${port}${UNTERORDNER}${ziel}`);
         if (ziel.endsWith('html')) await s.waitForSelector('html[data-bereit]');
         const m = await masse(s);
@@ -204,7 +240,7 @@ try {
 
   await schritt('Ohne Verbindung: Gerätetest öffnet, zurück geht es zu „Mehr“', async () => {
     const s = await oeffne('#mehr');
-    await s.click('#mehr a');
+    await s.click('#mehr a[href="testseite.html"]');
     await s.waitForSelector('html[data-bereit]');
     await s.click('.zurueck');
     assert.equal(await s.isVisible('#titel-mehr'), true);

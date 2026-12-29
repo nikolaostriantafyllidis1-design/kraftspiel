@@ -2,21 +2,26 @@
 import { fassungMelden } from './fassung-melden.js'
 import { speicher } from './speicher.js'
 import { zeigeDauer, zeigeOffline } from './ansichten/mehr.js'
+import { uebungswahl } from './ansichten/uebungswahl.js'
 
 const reiter = [...document.querySelectorAll('nav a')]
+const bereiche = [...document.querySelectorAll('main > section')]
 
-// Der Reiter steht in der Adresse. So bleibt er beim Neuladen und beim Zurückgehen stehen.
-function zeigeReiter() {
-  const gewaehlt = reiter.find((r) => r.hash === location.hash) ?? reiter[0]
+// Der Bereich steht in der Adresse. So bleibt er beim Neuladen und beim Zurückgehen stehen.
+// Unterseiten nennen in `data-reiter` den Reiter, zu dem sie gehören.
+function zeigeBereich() {
+  const gewaehlt = bereiche.find((b) => `#${b.id}` === location.hash) ?? bereiche[0]
+  for (const b of bereiche) b.hidden = b !== gewaehlt
   for (const r of reiter) {
-    document.querySelector(r.hash).hidden = r !== gewaehlt
-    if (r === gewaehlt) r.setAttribute('aria-current', 'page')
+    if (r.hash === `#${gewaehlt.dataset.reiter ?? gewaehlt.id}`) r.setAttribute('aria-current', 'page')
     else r.removeAttribute('aria-current')
   }
   scrollTo(0, 0)
 }
-addEventListener('hashchange', zeigeReiter)
-zeigeReiter()
+addEventListener('hashchange', zeigeBereich)
+zeigeBereich()
+
+const uebungen = uebungswahl()
 
 const meldung = fassungMelden({
   behaelter: document.querySelector('#meldung'),
@@ -28,10 +33,12 @@ const fenster = document.querySelector('#fenster')
 speicher.belegeFenster({
   beiWarten() {
     fenster.textContent = 'Die App ist schon in einem anderen Fenster offen. Hier kannst du nur nachsehen.'
+    uebungen.lade()
   },
   beiFrei() {
     fenster.textContent = ''
     meldung.auffrischen()
+    uebungen.lade()
   },
 })
 
