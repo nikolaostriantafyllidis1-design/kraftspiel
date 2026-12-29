@@ -11,3 +11,10 @@ test('Jede Seite bittet Suchmaschinen, sie nicht anzuzeigen', () => {
   assert.ok(seiten.includes('index.html'))
   for (const seite of seiten) assert.match(readFileSync(join(APP, seite), 'utf8'), /<meta name="robots" content="noindex">/, seite)
 })
+
+// GitHub Pages lässt alles weg, was mit einem dieser Einträge beginnt: „test“ trifft auch testseite.html.
+test('_config.yml nimmt keine Datei der App von der Webseite', () => {
+  const [, liste] = readFileSync(join(APP, '_config.yml'), 'utf8').match(/^exclude: \[(.+)\]$/m)
+  const eintraege = liste.split(', ')
+  assert.deepEqual([...dateien(APP), 'sw.js'].filter((pfad) => eintraege.some((e) => pfad.startsWith(e))), [])
+})
