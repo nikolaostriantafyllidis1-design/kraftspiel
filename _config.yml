@@ -1,0 +1,2 @@
+# Nur für GitHub Pages: Diese Dateien gehören nicht auf die Webseite.
+exclude: [CLAUDE.md, STAND.md, test, werkzeug]

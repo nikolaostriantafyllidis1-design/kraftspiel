@@ -6,7 +6,7 @@ Paket 2 ist fertig: Gerüst mit den Reitern Training, Verlauf, Mehr im Aussehen 
 Geprüft in Edge am Laptop, in einem Unterordner: Start ohne Server nach Browser-Neustart, Wechsel der Fassung, 320 bis 430 px. Nicht geprüft: jedes echte Handy, Installation, Ton, Bildschirm an.
 
 ## Nächster Schritt
-Paket 3 läuft: Git-Verlauf ist auf persönliche Daten geprüft, kein Fund. Es fehlen: GitHub-Verzeichnis `kraftspiel` (öffentlich), hochladen auf ausdrückliches Wort, Pages einschalten, am Handy installieren, Gerätetest durchgehen (Halt 2).
+Paket 3 läuft: Die App ist auf GitHub Pages online, die Adresse steht im Git-Remote und nicht in Dateien, weil sie den Namen des Nutzers enthält. Es fehlt: am Handy installieren und Gerätetest durchgehen (Halt 2).
 
 Entwürfe für Paket 4 bis 6 und 11: `../Fitness-App-Vorarbeit/ZUSAMMENFASSUNG.md`. Dort stehen auch offene Fragen zum Plan. Von den Rechenregeln nur die Variante „gleich“ übernehmen.
 
@@ -35,6 +35,7 @@ Ganz geschlossen und neu geöffnet startet eine geladene neue Fassung ohne Tipp,
 - 29.12.2026: Richtung B „Ein Satz“
 - 29.12.2026: Regel 5 in der Fassung „Gleich“
 - 29.12.2026: Name „Kraftspiel“
+- 29.12.2026: Bei GitHub Pages bleiben, auch mit dem Benutzernamen in der Adresse. Für Suchmaschinen gesperrt, gedacht nur für Leute mit der Adresse
 
 ## Verworfen
 - Richtung A „Fahrplan“ und C „Tastenfeld“
@@ -43,4 +44,4 @@ Ganz geschlossen und neu geöffnet startet eine geladene neue Fassung ohne Tipp,
 Siehe `CLAUDE.md`.
 
 ## Braucht andere
-- Nutzer: GitHub-Konto, dann Gerätetest am Android-Handy (Samsung, in Chrome installieren)
+- Nutzer: Gerätetest am Android-Handy (Samsung, in Chrome installieren)

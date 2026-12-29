@@ -6,7 +6,7 @@ import { readFileSync, readdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 
 // Alles im Ordner gehört zur App, außer dem hier und allem, was mit einem Punkt beginnt.
-const NICHT_DABEI = new Set(['sw.js', 'test', 'werkzeug']);
+const NICHT_DABEI = new Set(['sw.js', 'test', 'werkzeug', '_config.yml']);
 const TEXT = new Set(['html', 'css', 'js', 'mjs', 'json', 'webmanifest', 'svg', 'txt']);
 const BINAER = new Set(['png', 'jpg', 'webp', 'ico', 'woff2', 'mp3', 'wav', 'ogg']);
 
