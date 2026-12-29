@@ -1,0 +1,654 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex">
+<!-- Verbietet dem Browser jede fremde Quelle. blob: ist nur für die selbst erzeugten Töne da. -->
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src 'self' data:; media-src blob:; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'">
+<title>Gerätetest, Kraftspiel</title>
+<link rel="icon" href="symbole/symbol.svg" type="image/svg+xml">
+<style>
+  :root { color-scheme: light; --tinte: #14181c; --grau: #4a535c; --linie: #c3cad1; --flaeche: #eceff2; --gut: #0a5f34; --schlecht: #a11b14; }
+  * { box-sizing: border-box; }
+  html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
+  body { margin: 0; background: var(--flaeche); color: var(--tinte); font: 17px/1.45 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; overflow-wrap: break-word; }
+  main { max-width: 480px; margin: 0 auto; padding: calc(20px + env(safe-area-inset-top)) calc(12px + env(safe-area-inset-right)) calc(32px + env(safe-area-inset-bottom)) calc(12px + env(safe-area-inset-left)); }
+  h1 { font-size: 30px; line-height: 1.15; margin: 0 0 8px; }
+  h2 { font-size: 19px; line-height: 1.25; margin: 0; }
+  p { margin: 0; }
+  .zurueck { display: inline-flex; align-items: center; min-height: 48px; padding-right: 16px; color: inherit; font-weight: 650; text-decoration: none; }
+  .einleitung { color: var(--grau); }
+  .hinweis { margin-top: 14px; padding: 12px 14px; background: #fff; border: 2px solid var(--tinte); border-radius: 10px; }
+  .fortschritt { margin: 18px 0 10px; font-weight: 700; }
+  ol { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; }
+  .karte { background: #fff; border: 1px solid var(--linie); border-radius: 12px; padding: 14px; display: grid; gap: 10px; }
+  .stand { justify-self: start; font-size: 16px; font-weight: 700; line-height: 1.2; padding: 5px 10px; border-radius: 7px; border: 2px dashed var(--grau); color: var(--grau); }
+  .stand[data-stand="geht"] { border: 2px solid var(--gut); background: var(--gut); color: #fff; }
+  .stand[data-stand="geht nicht"] { border: 2px solid var(--schlecht); background: #fff; color: var(--schlecht); }
+  .anleitung { color: var(--grau); }
+  .meldung { font-weight: 600; }
+  .meldung:empty, .uhr:empty, .tasten:empty { display: none; }
+  .uhr { font-size: 52px; line-height: 1; font-weight: 700; font-variant-numeric: tabular-nums; }
+  .tasten { display: grid; gap: 8px; }
+  button { font: inherit; font-weight: 650; line-height: 1.2; min-height: 52px; width: 100%; padding: 10px 14px; border-radius: 10px; border: 2px solid var(--tinte); background: #fff; color: var(--tinte); touch-action: manipulation; cursor: pointer; }
+  button.haupt { background: var(--tinte); color: #fff; }
+  button:disabled { opacity: .45; cursor: default; }
+  :focus-visible { outline: 3px solid #1259c3; outline-offset: 2px; }
+  .ergebnis { margin-top: 10px; }
+  label { font-weight: 650; }
+  input[type="text"], textarea { font: inherit; width: 100%; min-height: 52px; padding: 10px 12px; border: 2px solid var(--grau); border-radius: 10px; background: #fff; color: var(--tinte); }
+  textarea { font-size: 16px; line-height: 1.4; resize: none; display: block; }
+  [hidden] { display: none !important; }
+</style>
+</head>
+<body>
+<main>
+  <a class="zurueck" href="./#mehr">‹ Zurück zur App</a>
+  <h1>Gerätetest</h1>
+  <p class="einleitung">Hier siehst du, was dein Handy mit der App kann. Geh die Zeilen von oben nach unten durch. Die Messungen dauern zusammen vier Minuten.</p>
+  <p class="hinweis" id="hinweis" hidden>Du bist gerade im Browser. Erledige zuerst Zeile 1 und mach dann in der App vom Startbildschirm weiter, denn dort zählt es.</p>
+  <p class="hinweis" id="speicherfehler" hidden>Auf diesem Handy kann die Seite nichts speichern. Ergebnisse gehen beim Schließen verloren.</p>
+  <p class="fortschritt" id="fortschritt" role="status"></p>
+  <ol id="liste"></ol>
+
+  <section class="karte ergebnis" aria-labelledby="ergebnis-titel">
+    <h2 id="ergebnis-titel">Ergebnis</h2>
+    <label for="geraet">Handy und Fassung (freiwillig)</label>
+    <input type="text" id="geraet" maxlength="60" autocomplete="off" placeholder="iPhone 13, iOS 18.5">
+    <p class="anleitung">Das iPhone verrät sein Modell nicht. Bitte keinen Namen eintragen.</p>
+    <label for="text">Text zum Kopieren</label>
+    <textarea id="text" readonly></textarea>
+    <p class="meldung" id="kopiert" role="status"></p>
+    <button class="haupt" id="kopieren" type="button">Ergebnis kopieren</button>
+    <button id="leeren" type="button">Alle Ergebnisse löschen</button>
+  </section>
+  <input type="file" id="datei" hidden aria-label="Ausgegebene Datei wählen">
+</main>
+
+<script type="module">
+// ---------- Umgebung ----------
+const kennung = navigator.userAgent;
+const istApple = /iPhone|iPad|iPod/.test(kennung) || (/Macintosh/.test(kennung) && navigator.maxTouchPoints > 1);
+const istAndroid = /Android/.test(kennung);
+const vomStartbildschirm = navigator.standalone === true
+  || ['standalone', 'fullscreen'].some(art => matchMedia(`(display-mode: ${art})`).matches);
+
+const BILDSCHIRM_SEK = 180;
+const TON_SEK = 30;
+const el = id => document.getElementById(id);
+const uhrzeit = ms => new Date(ms).toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' });
+const zufall = () => Math.random().toString(36).slice(2, 10);
+const fehlername = fehler => (fehler && fehler.name) || 'unbekannter Fehler';
+
+// Die Kennung übersteht ein Neuladen, aber kein echtes Schließen der App.
+let sitzung = zufall();
+let frischGestartet = true;
+try {
+  const alt = sessionStorage.getItem('testseite-sitzung');
+  if (alt) { sitzung = alt; frischGestartet = false; }
+  else sessionStorage.setItem('testseite-sitzung', sitzung);
+} catch { /* ohne sessionStorage gilt jedes Laden als frischer Start */ }
+
+// ---------- Speicher: eigene Datenbank, unabhängig von den Daten der App ----------
+const ersatz = new Map();
+const datenbank = await new Promise(fertig => {
+  const zeitlimit = setTimeout(() => fertig(null), 4000);
+  const ende = wert => { clearTimeout(zeitlimit); fertig(wert); };
+  try {
+    const anfrage = indexedDB.open('fitness-testseite', 1);
+    anfrage.onupgradeneeded = () => anfrage.result.createObjectStore('werte');
+    anfrage.onsuccess = () => ende(anfrage.result);
+    anfrage.onerror = () => ende(null);
+  } catch { ende(null); }
+});
+el('speicherfehler').hidden = datenbank !== null;
+
+function ablage(modus, tun) {
+  return new Promise((gut, schlecht) => {
+    const vorgang = datenbank.transaction('werte', modus);
+    const anfrage = tun(vorgang.objectStore('werte'));
+    vorgang.oncomplete = () => gut(anfrage.result);
+    vorgang.onabort = vorgang.onerror = () => schlecht(vorgang.error);
+  });
+}
+async function lies(name) {
+  return datenbank ? ablage('readonly', a => a.get(name)) : ersatz.get(name);
+}
+async function schreibe(name, wert) {
+  if (!datenbank) { ersatz.set(name, wert); return; }
+  await ablage('readwrite', a => a.put(wert, name));
+}
+function merke(name, wert) {
+  schreibe(name, wert).catch(() => { el('speicherfehler').hidden = false; });
+}
+
+// ---------- Zeilen ----------
+const jeHandy = (apple, android) => istApple ? apple : istAndroid ? android : `iPhone: ${apple} Android: ${android}`;
+
+const zeilen = [
+  { id: 'start', titel: 'Vom Startbildschirm gestartet',
+    anleitung: jeHandy(
+      'Öffne die App in Safari, tippe auf Teilen und dann auf „Zum Home-Bildschirm“. Starte sie über das neue Symbol und öffne dort unter „Mehr“ den Gerätetest.',
+      'Öffne die App in Chrome, tippe auf die drei Punkte und dann auf „Zum Startbildschirm hinzufügen“. Starte sie über das neue Symbol und öffne dort unter „Mehr“ den Gerätetest.') },
+  { id: 'speicher', titel: 'Dauerhafter Speicher',
+    anleitung: 'Tippe auf „Anfragen“. Die Seite bittet das Handy, die Daten nicht von selbst zu löschen.' },
+  { id: 'vibration', titel: 'Vibration',
+    anleitung: 'Nimm das Handy in die Hand und tippe auf „Vibrieren“.' },
+  { id: 'ton', titel: 'Ton nach 30 Sekunden',
+    anleitung: 'Schalte das Handy auf laut und starte. Lass die Seite offen. Nach 30 Sekunden kommen ein tiefer und ein hoher Ton.' },
+  { id: 'stumm', titel: 'Ton trotz Stummschaltung',
+    anleitung: 'Schalte das Handy auf stumm, lass aber die Medienlautstärke an. Starte und warte wieder 30 Sekunden.' },
+  { id: 'bildschirm', titel: 'Bildschirm bleibt drei Minuten an',
+    anleitung: jeHandy(
+      'Stell in den Einstellungen unter „Anzeige & Helligkeit“ die automatische Sperre auf 30 Sekunden. Starte, leg das Handy hin und berühre es nicht.',
+      'Stell in den Einstellungen unter „Display“ ein, dass der Bildschirm nach 30 Sekunden ausgeht. Starte, leg das Handy hin und berühre es nicht.') },
+  { id: 'datei', titel: 'Datei ausgeben und einlesen',
+    anleitung: jeHandy(
+      'Tippe auf „Datei ausgeben“ und wähle „In Dateien sichern“. Tippe danach auf „Datei einlesen“ und wähle dieselbe Datei.',
+      'Tippe auf „Datei ausgeben“ und speichere sie. Tippe danach auf „Datei einlesen“ und wähle dieselbe Datei, meist im Ordner „Downloads“.') },
+  { id: 'eintrag', titel: 'Testeintrag nach dem Schließen noch da',
+    anleitung: 'Speichere den Testeintrag. Wisch die App dann aus der Übersicht der offenen Apps weg, starte sie neu und öffne unter „Mehr“ wieder den Gerätetest.' },
+  { id: 'flug', titel: 'Start im Flugmodus',
+    anleitung: 'Schließ die App ganz. Schalte den Flugmodus ein und WLAN aus. Starte die App und öffne unter „Mehr“ wieder den Gerätetest.' },
+];
+
+const ergebnisse = (await lies('ergebnisse').catch(() => null)) || {};
+const teile = {};
+
+for (const [nr, zeile] of zeilen.entries()) {
+  const karte = document.createElement('li');
+  karte.className = 'karte';
+  karte.id = `zeile-${zeile.id}`;
+  const teil = { karte };
+  const baue = (name, art, klasse, text = '') => {
+    const knoten = document.createElement(art);
+    knoten.className = klasse;
+    knoten.textContent = text;
+    karte.append(knoten);
+    teil[name] = knoten;
+  };
+  baue('titel', 'h2', '', `${nr + 1}. ${zeile.titel}`);
+  baue('stand', 'p', 'stand');
+  baue('anleitung', 'p', 'anleitung', zeile.anleitung);
+  baue('uhr', 'p', 'uhr');
+  teil.uhr.setAttribute('role', 'timer');
+  baue('meldung', 'p', 'meldung');
+  teil.meldung.setAttribute('role', 'status');
+  baue('tasten', 'div', 'tasten');
+  teile[zeile.id] = teil;
+  el('liste').append(karte);
+}
+
+const gross = text => text.charAt(0).toUpperCase() + text.slice(1);
+const melde = (id, text) => { teile[id].meldung.textContent = gross(text); };
+
+// Tasten einer Zeile neu setzen: [Beschriftung, Aktion, 'haupt'?]
+function tasten(id, liste) {
+  const feld = teile[id].tasten;
+  const hatteFokus = feld.contains(document.activeElement);
+  feld.replaceChildren(...liste.map(([text, tun, art]) => {
+    const taste = document.createElement('button');
+    taste.type = 'button';
+    taste.textContent = text;
+    if (art) taste.className = art;
+    taste.addEventListener('click', tun);
+    return taste;
+  }));
+  if (hatteFokus) feld.querySelector('button')?.focus({ preventScroll: true });
+}
+
+function zeigeStand(id) {
+  const stand = ergebnisse[id]?.stand || 'noch offen';
+  const zeichen = { 'geht': '✓', 'geht nicht': '✕', 'noch offen': '○' }[stand];
+  teile[id].stand.dataset.stand = stand;
+  teile[id].stand.textContent = `${zeichen} ${stand}`;
+}
+
+// art: 'gemessen' oder 'per Tipp'
+function setze(id, stand, art, notiz = '', meldung = notiz) {
+  ergebnisse[id] = { stand, art, notiz, ort: vomStartbildschirm ? 'app' : 'browser' };
+  merke('ergebnisse', ergebnisse);
+  zeigeStand(id);
+  melde(id, meldung);
+  zeigeErgebnis();
+}
+function oeffneWieder(id, meldung = '') {
+  delete ergebnisse[id];
+  merke('ergebnisse', ergebnisse);
+  zeigeStand(id);
+  melde(id, meldung);
+  zeigeErgebnis();
+}
+
+// ---------- Messung mit Uhr: immer nur eine zur Zeit ----------
+let messung = null;
+
+function sperreAndere(id) {
+  for (const zeile of zeilen) {
+    if (zeile.id === id) continue;
+    for (const taste of teile[zeile.id].tasten.children) taste.disabled = id !== null;
+  }
+  el('leeren').disabled = id !== null;
+}
+function zeigeUhr() {
+  const rest = Math.max(0, Math.ceil((messung.endeUm - Date.now()) / 1000));
+  teile[messung.id].uhr.textContent = `${Math.floor(rest / 60)}:${String(rest % 60).padStart(2, '0')}`;
+  return rest;
+}
+function starteMessung(id, sekunden, { amEnde, beiWeg, beiBeruehrung }) {
+  stoppeMessung();   // falls doppelt getippt wurde
+  messung = { id, beiWeg, beiBeruehrung, endeUm: Date.now() + sekunden * 1000 };
+  sperreAndere(id);
+  zeigeUhr();
+  messung.takt = setInterval(() => {
+    // War die Seite weg, entscheidet beiWeg, nicht der Ablauf der Zeit.
+    if (document.visibilityState !== 'visible' || messung.warWeg) return;
+    if (zeigeUhr() === 0) { stoppeMessung(); amEnde(); }
+  }, 200);
+}
+function stoppeMessung() {
+  if (!messung) return;
+  clearInterval(messung.takt);
+  teile[messung.id].uhr.textContent = '';
+  messung = null;
+  sperreAndere(null);
+}
+document.addEventListener('visibilitychange', () => {
+  if (!messung) return;
+  if (document.visibilityState === 'hidden') { messung.warWeg = true; return; }
+  if (messung.warWeg) { const { beiWeg } = messung; stoppeMessung(); beiWeg(); }
+});
+document.addEventListener('pointerdown', () => messung?.beiBeruehrung?.());
+
+// ---------- Bildschirm an ----------
+let wachhalter = null;
+async function halteWach() {
+  if (!navigator.wakeLock) throw Object.assign(new Error('fehlt'), { name: 'nicht vorhanden' });
+  wachhalter = await navigator.wakeLock.request('screen');
+  return wachhalter;
+}
+function lassSchlafen() {
+  const alt = wachhalter;
+  wachhalter = null;
+  alt?.release().catch(() => {});
+}
+
+// ---------- 1. Startbildschirm ----------
+function richteStartEin() {
+  el('hinweis').hidden = vomStartbildschirm;
+  if (vomStartbildschirm) { setze('start', 'geht', 'gemessen'); tasten('start', []); return; }
+  tasten('start', [['Klappt nicht', () => setze('start', 'geht nicht', 'per Tipp')]]);
+}
+
+// ---------- 2. Dauerhafter Speicher ----------
+async function richteSpeicherEin() {
+  const anfragen = async () => {
+    if (!navigator.storage?.persist) { setze('speicher', 'geht nicht', 'gemessen', 'Browser bietet es nicht an'); return; }
+    try {
+      const ja = await navigator.storage.persist();
+      if (ja) setze('speicher', 'geht', 'gemessen');
+      else setze('speicher', 'geht nicht', 'gemessen', 'vom Handy abgelehnt', 'Das Handy hat abgelehnt. In der App vom Startbildschirm kann die Antwort anders sein.');
+    } catch (fehler) { setze('speicher', 'geht nicht', 'gemessen', fehlername(fehler)); }
+  };
+  tasten('speicher', [['Anfragen', anfragen, 'haupt']]);
+  if (await navigator.storage?.persisted?.().catch(() => false)) setze('speicher', 'geht', 'gemessen');
+}
+
+// ---------- 3. Vibration ----------
+function richteVibrationEin() {
+  if (!navigator.vibrate) {
+    setze('vibration', 'geht nicht', 'gemessen', 'Browser bietet es nicht an',
+      istApple ? 'Auf dem iPhone ist das normal. Dort zeigt die App ein Bildsignal und spielt einen Ton.' : 'Dieser Browser bietet keine Vibration an.');
+    return;
+  }
+  const vibriere = () => {
+    oeffneWieder('vibration');
+    if (!navigator.vibrate([400, 200, 400])) { setze('vibration', 'geht nicht', 'gemessen', 'Browser hat abgelehnt'); return; }
+    melde('vibration', 'Hast du es zweimal gespürt?');
+    tasten('vibration', [
+      ['Ja, gespürt', () => { setze('vibration', 'geht', 'per Tipp'); richteVibrationEin(); }],
+      ['Nein, nichts', () => { setze('vibration', 'geht nicht', 'per Tipp', 'nichts gespürt'); richteVibrationEin(); }],
+      ['Nochmal vibrieren', vibriere],
+    ]);
+  };
+  tasten('vibration', [['Vibrieren', vibriere, 'haupt']]);
+}
+
+// ---------- 4. und 5. Ton auf zwei Wegen ----------
+const RATE = 22050;
+function piepser(hoehe) {
+  const werte = new Float32Array(Math.round(RATE * 1.2));
+  for (let i = 0; i < werte.length; i++) {
+    const t = (i / RATE) % 0.4;                       // drei Pieptöne zu je 0,28 Sekunden
+    const huelle = t < 0.28 ? Math.min(1, t / 0.01, (0.28 - t) / 0.02) : 0;
+    werte[i] = 0.8 * huelle * Math.sin(2 * Math.PI * hoehe * i / RATE);
+  }
+  return werte;
+}
+function alsWav(werte) {
+  const sicht = new DataView(new ArrayBuffer(44 + werte.length * 2));
+  const wort = (ort, text) => [...text].forEach((z, i) => sicht.setUint8(ort + i, z.charCodeAt(0)));
+  wort(0, 'RIFF'); sicht.setUint32(4, 36 + werte.length * 2, true); wort(8, 'WAVEfmt ');
+  sicht.setUint32(16, 16, true); sicht.setUint16(20, 1, true); sicht.setUint16(22, 1, true);
+  sicht.setUint32(24, RATE, true); sicht.setUint32(28, RATE * 2, true);
+  sicht.setUint16(32, 2, true); sicht.setUint16(34, 16, true);
+  wort(36, 'data'); sicht.setUint32(40, werte.length * 2, true);
+  werte.forEach((w, i) => sicht.setInt16(44 + i * 2, w * 32767, true));
+  return URL.createObjectURL(new Blob([sicht.buffer], { type: 'audio/wav' }));
+}
+const TIEF = piepser(700);
+const HOCH_URL = alsWav(piepser(1400));
+const STILLE_URL = alsWav(new Float32Array(RATE / 10));
+let klang = null;      // Weg 1: Web Audio
+let abspieler = null;  // Weg 2: Audiodatei
+
+function richteTonEin(id) {
+  const zurueck = () => tasten(id, [['30 Sekunden starten', starte, 'haupt']]);
+
+  async function starte() {
+    // Beides muss direkt beim Tippen freigeschaltet werden, sonst bleibt es später stumm.
+    const fehler = [];
+    try { klang ??= new (window.AudioContext || window.webkitAudioContext)(); klang.resume().catch(() => {}); }
+    catch (f) { fehler.push(`Weg 1 ${fehlername(f)}`); }
+    abspieler ??= new Audio();
+    abspieler.src = STILLE_URL;
+    abspieler.play().catch(() => {});
+    halteWach().catch(() => {});
+
+    oeffneWieder(id, 'Lass die Seite offen.');
+    tasten(id, [['Abbrechen', () => { stoppeMessung(); lassSchlafen(); zurueck(); melde(id, 'Abgebrochen.'); }]]);
+    starteMessung(id, TON_SEK, {
+      amEnde: () => spiele(fehler),
+      beiWeg: () => { lassSchlafen(); zurueck(); melde(id, 'Die Seite war zwischendurch nicht zu sehen. Bitte nochmal starten.'); },
+    });
+  }
+
+  async function spiele(fehler) {
+    sperreAndere(id);
+    tasten(id, []);
+    melde(id, 'Jetzt kommen die beiden Töne.');
+    try {
+      if (klang.state !== 'running') await Promise.race([klang.resume(), new Promise(w => setTimeout(w, 500))]);
+      if (klang.state !== 'running') fehler.push(`Weg 1 ${klang.state}`);
+      const puffer = klang.createBuffer(1, TIEF.length, RATE);
+      puffer.getChannelData(0).set(TIEF);
+      const quelle = klang.createBufferSource();
+      quelle.buffer = puffer;
+      quelle.connect(klang.destination);
+      quelle.start();
+    } catch (f) { fehler.push(`Weg 1 ${fehlername(f)}`); }
+    await new Promise(w => setTimeout(w, 2500));
+    abspieler.src = HOCH_URL;
+    await Promise.race([
+      abspieler.play().catch(f => fehler.push(`Weg 2 ${fehlername(f)}`)),
+      new Promise(w => setTimeout(w, 1500)),
+    ]);
+    await new Promise(w => setTimeout(w, 1500));
+    lassSchlafen();
+    sperreAndere(null);
+
+    const antwort = (stand, notiz) => () => {
+      const zusatz = fehler.length ? `${notiz} (Browser meldet: ${fehler.join(', ')})` : notiz;
+      setze(id, stand, 'per Tipp', zusatz, notiz + '.');
+      zurueck();
+    };
+    melde(id, 'Was hast du gehört?');
+    tasten(id, [
+      ['Beide Töne', antwort('geht', 'beide Töne gehört')],
+      ['Nur den tiefen', antwort('geht', 'nur den tiefen Ton gehört')],
+      ['Nur den hohen', antwort('geht', 'nur den hohen Ton gehört')],
+      ['Nichts', antwort('geht nicht', 'nichts gehört')],
+      ['Nochmal, 30 Sekunden', starte],
+    ]);
+  }
+  zurueck();
+}
+
+// ---------- 6. Bildschirm ----------
+function richteBildschirmEin() {
+  const zurueck = () => tasten('bildschirm', [['Drei Minuten starten', starte, 'haupt']]);
+  const fertig = (...werte) => { setze('bildschirm', ...werte); zurueck(); };
+
+  async function starte() {
+    oeffneWieder('bildschirm');
+    let halter;
+    try { halter = await halteWach(); }
+    catch (fehler) { fertig('geht nicht', 'gemessen', `Anfrage scheitert: ${fehlername(fehler)}`); return; }
+
+    halter.addEventListener('release', () => setTimeout(() => {
+      // Hebt das Handy die Anfrage auf, obwohl die Seite sichtbar ist, taugt sie nicht fürs Training.
+      if (messung?.id !== 'bildschirm' || messung.warWeg || halter !== wachhalter) return;
+      stoppeMessung();
+      fertig('geht nicht', 'gemessen', 'Handy hat die Anfrage aufgehoben');
+    }, 300));
+
+    melde('bildschirm', 'Leg das Handy hin und berühre es nicht.');
+    tasten('bildschirm', [['Abbrechen', () => { stoppeMessung(); lassSchlafen(); zurueck(); melde('bildschirm', 'Abgebrochen.'); }]]);
+    starteMessung('bildschirm', BILDSCHIRM_SEK, {
+      amEnde: () => {
+        lassSchlafen();
+        melde('bildschirm', 'Der Bildschirm blieb drei Minuten an. War die automatische Sperre auf höchstens zwei Minuten gestellt?');
+        tasten('bildschirm', [
+          ['Ja', () => fertig('geht', 'gemessen', '', 'Du kannst die automatische Sperre wieder zurückstellen.')],
+          ['Nein oder weiß nicht', () => { zurueck(); melde('bildschirm', 'Dann zählt es noch nicht. Stell die Sperre kürzer und starte nochmal.'); }],
+        ]);
+      },
+      beiWeg: () => {
+        lassSchlafen();
+        melde('bildschirm', 'Die Seite war zwischendurch nicht zu sehen. Was ist passiert?');
+        tasten('bildschirm', [
+          ['Bildschirm ging von allein aus', () => fertig('geht nicht', 'per Tipp', 'ging von allein aus', 'Dann stellst du fürs Training die automatische Sperre am Handy länger.')],
+          ['Ich habe die App verlassen', () => { zurueck(); melde('bildschirm', 'Dann zählt es nicht. Bitte nochmal starten.'); }],
+        ]);
+      },
+      // Jede Berührung setzt auch die Sperruhr des Handys zurück.
+      beiBeruehrung: () => {
+        messung.endeUm = Date.now() + BILDSCHIRM_SEK * 1000;
+        melde('bildschirm', 'Berührt. Die drei Minuten beginnen von vorn.');
+        zeigeUhr();
+      },
+    });
+  }
+  zurueck();
+}
+
+// ---------- 7. Datei ----------
+const DATEINAME = 'testseite-probe.json';
+const inhaltZu = code => JSON.stringify({ art: 'testseite-probe', fassung: 1, code, probe: 'Übung 82,5 kg, größer als ß' }, null, 2);
+
+function richteDateiEin() {
+  tasten('datei', [
+    ['Datei ausgeben', gibAus, 'haupt'],
+    ['Datei einlesen', () => el('datei').click()],
+    ['Klappt nicht', () => setze('datei', 'geht nicht', 'per Tipp')],
+  ]);
+
+  async function gibAus() {
+    const code = zufall();
+    const datei = new File([inhaltZu(code)], DATEINAME, { type: 'application/json' });
+    let weg = 'heruntergeladen';
+    oeffneWieder('datei');
+    if (navigator.share && navigator.canShare?.({ files: [datei] })) {
+      try { await navigator.share({ files: [datei] }); weg = 'über Teilen ausgegeben'; }
+      catch (fehler) {
+        if (fehler.name === 'AbortError') { melde('datei', 'Teilen wurde abgebrochen. Tippe nochmal auf „Datei ausgeben“.'); return; }
+        ladeHerunter(datei);
+        weg = `heruntergeladen, Teilen scheitert: ${fehlername(fehler)}`;
+      }
+    } else ladeHerunter(datei);
+    merke('datei', { code, weg });
+    probe = { code, weg };
+    melde('datei', 'Ausgegeben. Tippe jetzt auf „Datei einlesen“.');
+  }
+  function ladeHerunter(datei) {
+    const verweis = document.createElement('a');
+    verweis.href = URL.createObjectURL(datei);
+    verweis.download = DATEINAME;
+    document.body.append(verweis);
+    verweis.click();
+    verweis.remove();
+    setTimeout(() => URL.revokeObjectURL(verweis.href), 60000);
+  }
+}
+let probe = await lies('datei').catch(() => null);
+el('datei').addEventListener('change', async () => {
+  const [datei] = el('datei').files;
+  if (!datei) return;
+  try {
+    const text = datei.size < 10000 ? await datei.text() : '';
+    if (!probe) melde('datei', 'Gib zuerst eine Datei aus.');
+    else if (text === inhaltZu(probe.code)) setze('datei', 'geht', 'gemessen', probe.weg, 'Die Datei kam unverändert zurück. Du kannst sie löschen.');
+    else melde('datei', 'Das ist nicht die zuletzt ausgegebene Datei. Bitte wähle die neueste.');
+  } catch (fehler) { setze('datei', 'geht nicht', 'gemessen', `Lesen scheitert: ${fehlername(fehler)}`); }
+  el('datei').value = '';
+});
+
+// ---------- 8. Testeintrag ----------
+const marke = {
+  setze: () => { try { localStorage.setItem('testseite-marke', '1'); } catch { /* nur Zusatz */ } },
+  da: () => { try { return localStorage.getItem('testseite-marke') === '1'; } catch { return false; } },
+  weg: () => { try { localStorage.removeItem('testseite-marke'); } catch { /* nur Zusatz */ } },
+};
+async function richteEintragEin() {
+  const speichern = async () => {
+    const eintrag = { sitzung, zeit: Date.now() };
+    try {
+      if (!datenbank) throw Object.assign(new Error('fehlt'), { name: 'Datenbank fehlt' });
+      await schreibe('eintrag', eintrag);
+    } catch (fehler) { setze('eintrag', 'geht nicht', 'gemessen', `Speichern scheitert: ${fehlername(fehler)}`); return; }
+    marke.setze();
+    oeffneWieder('eintrag', `Gespeichert um ${uhrzeit(eintrag.zeit)} Uhr. Schließ jetzt die App und komm hierher zurück.`);
+    normal();
+  };
+  const normal = () => tasten('eintrag', [
+    ['Testeintrag speichern', speichern, 'haupt'],
+    ['Eintrag ist weg', () => setze('eintrag', 'geht nicht', 'per Tipp', 'nach dem Schließen weg')],
+  ]);
+  normal();
+
+  const eintrag = await lies('eintrag').catch(() => null);
+  if (!eintrag) {
+    if (marke.da()) setze('eintrag', 'geht nicht', 'gemessen', 'nach dem Schließen weg');
+    return;
+  }
+  const seit = `Der Eintrag von ${uhrzeit(eintrag.zeit)} Uhr ist noch da.`;
+  if (eintrag.sitzung !== sitzung) { setze('eintrag', 'geht', 'gemessen', '', seit); return; }
+  if (ergebnisse.eintrag) { melde('eintrag', seit); return; }
+  melde('eintrag', `${seit} Hattest du die App ganz geschlossen?`);
+  tasten('eintrag', [
+    ['Ja, ganz geschlossen', () => { setze('eintrag', 'geht', 'per Tipp', '', seit); normal(); }],
+    ['Nein', () => { melde('eintrag', 'Dann schließ sie jetzt ganz und komm hierher zurück.'); normal(); }],
+  ]);
+}
+
+// ---------- 9. Flugmodus ----------
+function richteFlugEin() {
+  const normal = () => tasten('flug', [
+    ['Startet im Flugmodus', () => setze('flug', 'geht', 'per Tipp')],
+    ['Startet nicht', () => setze('flug', 'geht nicht', 'per Tipp')],
+  ]);
+  normal();
+  if (navigator.onLine) return;
+  if (!navigator.serviceWorker?.controller) {
+    melde('flug', 'Ohne Verbindung geöffnet, aber der Offline-Speicher der App war nicht beteiligt. Das zählt noch nicht.');
+    return;
+  }
+  if (frischGestartet) { setze('flug', 'geht', 'gemessen', '', 'Ohne Verbindung gestartet. Du kannst den Flugmodus ausschalten.'); return; }
+  if (ergebnisse.flug) return;
+  melde('flug', 'Diese Seite kam ohne Verbindung. Hattest du die App vorher ganz geschlossen?');
+  tasten('flug', [
+    ['Ja, ganz geschlossen', () => { setze('flug', 'geht', 'per Tipp'); normal(); }],
+    ['Nein', () => { melde('flug', 'Dann schließ sie jetzt ganz und starte sie im Flugmodus neu.'); normal(); }],
+  ]);
+}
+
+// ---------- Ergebnistext ----------
+async function leseGeraet() {
+  const fund = muster => kennung.match(muster)?.[1]?.replaceAll('_', '.');
+  if (istApple) {
+    const geraet = /iPhone/.test(kennung) ? 'iPhone' : 'iPad';
+    const system = fund(/OS (\d+(?:_\d+)+) like/);
+    const fremd = fund(/(?:CriOS|EdgiOS|FxiOS)\/([\d.]+)/);
+    const safari = fund(/Version\/([\d.]+)/);
+    return {
+      geraet: system ? `${geraet}, iOS ${system} laut Browser (kann veraltet sein)` : geraet,
+      browser: fremd ? `anderer Browser ${fremd}` : safari ? `Safari ${safari}` : `WebKit ${fund(/AppleWebKit\/([\d.]+)/) || 'unbekannt'}`,
+    };
+  }
+  let mehr = {};
+  try { mehr = await navigator.userAgentData.getHighEntropyValues(['model', 'platformVersion', 'fullVersionList']); } catch { /* nur Chrome und Verwandte */ }
+  const marken = (mehr.fullVersionList || []).filter(m => !/not.*brand/i.test(m.brand));
+  const eigen = marken.find(m => m.brand !== 'Chromium') || marken[0];
+  const system = mehr.platform ? `${mehr.platform} ${mehr.platformVersion || ''}`.trim() : istAndroid ? `Android ${fund(/Android ([\d.]+)/) || ''}`.trim() : 'Laptop oder unbekannt';
+  return {
+    geraet: mehr.model ? `${mehr.model}, ${system}` : system,
+    browser: eigen ? `${eigen.brand} ${eigen.version}` : fund(/(Firefox\/[\d.]+|SamsungBrowser\/[\d.]+|Chrome\/[\d.]+)/) || 'unbekannt',
+  };
+}
+const umgebung = await leseGeraet();
+
+function zeigeErgebnis() {
+  const erledigt = zeilen.filter(z => ergebnisse[z.id]).length;
+  el('fortschritt').textContent = `${erledigt} von ${zeilen.length} Zeilen erledigt`;
+  const eigene = el('geraet').value.trim();
+  el('text').value = [
+    `Gerätetest vom ${new Date().toLocaleDateString('de-DE')}, ${erledigt} von ${zeilen.length} erledigt`,
+    ...(eigene ? [`Handy: ${eigene}`] : []),
+    `Gerät: ${umgebung.geraet}`,
+    `Browser: ${umgebung.browser}`,
+    `Geöffnet: ${vomStartbildschirm ? 'vom Startbildschirm' : 'im Browser'}`,
+    '',
+    ...zeilen.map((zeile, nr) => {
+      const e = ergebnisse[zeile.id];
+      if (!e) return `${nr + 1}. ${zeile.titel}: noch offen`;
+      const zusatz = [e.art, e.notiz, e.ort === 'browser' && 'im Browser getestet'].filter(Boolean).join(', ');
+      return `${nr + 1}. ${zeile.titel}: ${e.stand} (${zusatz})`;
+    }),
+  ].join('\n');
+  el('text').style.height = 'auto';
+  el('text').style.height = `${el('text').scrollHeight + 4}px`;
+}
+addEventListener('resize', zeigeErgebnis);
+
+el('geraet').value = (await lies('geraet').catch(() => '')) || '';
+el('geraet').addEventListener('input', () => { merke('geraet', el('geraet').value); zeigeErgebnis(); });
+
+el('kopieren').addEventListener('click', async () => {
+  let gut = false;
+  try { await navigator.clipboard.writeText(el('text').value); gut = true; }
+  catch {
+    el('text').focus();
+    el('text').setSelectionRange(0, el('text').value.length);
+    try { gut = document.execCommand('copy'); } catch { /* Hinweis folgt */ }
+  }
+  el('kopiert').textContent = gut ? 'Kopiert.' : 'Kopieren klappt nicht. Halte den Finger auf den Text und wähle „Kopieren“.';
+});
+
+let loeschfrage = null;
+el('leeren').addEventListener('click', async () => {
+  if (!loeschfrage) {
+    el('leeren').textContent = 'Wirklich löschen? Nochmal tippen';
+    loeschfrage = setTimeout(() => { loeschfrage = null; el('leeren').textContent = 'Alle Ergebnisse löschen'; }, 5000);
+    return;
+  }
+  marke.weg();
+  if (datenbank) await ablage('readwrite', a => a.clear()).catch(() => {});
+  location.reload();
+});
+
+// ---------- Start ----------
+for (const zeile of zeilen) { zeigeStand(zeile.id); melde(zeile.id, ergebnisse[zeile.id]?.notiz || ''); }
+zeigeErgebnis();
+richteStartEin();
+richteVibrationEin();
+richteTonEin('ton');
+richteTonEin('stumm');
+richteBildschirmEin();
+richteDateiEin();
+richteFlugEin();
+await Promise.all([richteSpeicherEin(), richteEintragEin()]);
+document.documentElement.dataset.bereit = 'ja';
+</script>
+</body>
+</html>

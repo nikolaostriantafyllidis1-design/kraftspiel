@@ -1,0 +1,304 @@
+// Prüft die App in Edge an einer Kopie, in einem Unterordner einer Adresse wie später online.
+//   ../Heller/node/node.exe test/ablauf.mjs [Ordner für Bilder]
+// Der Server hört nur auf 127.0.0.1, auf einem freien Port, und endet mit der Prüfung.
+import assert from 'node:assert/strict';
+import { cpSync, existsSync, mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import { createServer } from 'node:http';
+import { createRequire } from 'node:module';
+import { tmpdir } from 'node:os';
+import { extname, join } from 'node:path';
+import { dateien, schreiben } from '../werkzeug/fassung.mjs';
+
+const APP = join(import.meta.dirname, '..');
+const { chromium } = createRequire(import.meta.url)(
+  process.env.PLAYWRIGHT ?? join(APP, '../Heller/heller-website/node_modules/playwright'));
+
+const kopie = mkdtempSync(join(tmpdir(), 'ablauf-'));
+const profil = mkdtempSync(join(tmpdir(), 'profil-'));
+for (const pfad of [...dateien(APP), 'sw.js']) cpSync(join(APP, pfad), join(kopie, pfad));
+
+const ARTEN = { '.html': 'text/html', '.css': 'text/css', '.js': 'text/javascript', '.svg': 'image/svg+xml', '.png': 'image/png', '.woff2': 'font/woff2', '.txt': 'text/plain', '.webmanifest': 'application/manifest+json' };
+const UNTERORDNER = '/ein/unterordner/';
+const gesperrt = new Set();
+const anfragen = [];
+let server;
+let port = 0;
+
+async function serverAn() {
+  server = createServer((anfrage, antwort) => {
+    const pfad = new URL(anfrage.url, 'http://x').pathname;
+    anfragen.push(pfad);
+    const innen = pfad.startsWith(UNTERORDNER) ? pfad.slice(UNTERORDNER.length) || 'index.html' : null;
+    const datei = innen && !innen.includes('..') ? join(kopie, innen) : null;
+    if (!datei || gesperrt.has(innen) || !existsSync(datei) || !statSync(datei).isFile()) return antwort.writeHead(404).end();
+    // Wie bei GitHub Pages: Der Browser darf Dateien zehn Minuten lang behalten.
+    antwort.writeHead(200, { 'Content-Type': ARTEN[extname(datei)], 'Cache-Control': 'max-age=600' });
+    antwort.end(readFileSync(datei));
+  });
+  await new Promise((fertig, fehler) => server.once('error', fehler).listen(port, '127.0.0.1', fertig));
+  port = server.address().port;
+}
+async function serverAus() {
+  const zu = new Promise((fertig) => server.close(fertig));
+  server.closeAllConnections();
+  await zu;
+}
+
+function ersetze(text, alt, neu) {
+  assert.equal(text.split(alt).length, 2, `In der App nicht genau einmal gefunden: ${alt}`);
+  return text.replace(alt, () => neu);
+}
+// Trainings gibt es noch nicht. Bis dahin schaltet die Prüfung in ihrer Kopie „Training läuft“ selbst.
+function neueFassung(stand) {
+  for (const pfad of ['index.html', 'js/app.js']) {
+    const inhalt = readFileSync(join(APP, pfad), 'utf8');
+    writeFileSync(join(kopie, pfad), pfad === 'index.html'
+      ? ersetze(inhalt, '>Training</h1>', `>Stand ${stand}</h1>`)
+      : `${ersetze(ersetze(inhalt, 'trainingLaeuft = () => false', 'trainingLaeuft = () => window.probeTraining === true'),
+        'fassungMelden({', 'window.probeMeldung = fassungMelden({')}\ndocument.body.dataset.skript = '${stand}';\n`);
+  }
+  return schreiben(kopie).fassung;
+}
+
+const konsole = [];
+let browser;
+async function browserAn() {
+  browser = await chromium.launchPersistentContext(profil, { channel: 'msedge', headless: true, viewport: { width: 375, height: 700 } });
+  browser.on('page', (seite) => {
+    seite.on('console', (m) => ['error', 'warning'].includes(m.type()) && konsole.push(m.text()));
+    seite.on('pageerror', (f) => konsole.push(String(f)));
+  });
+}
+const oeffne = async (zusatz = '') => {
+  const seite = await browser.newPage();
+  await seite.goto(`http://127.0.0.1:${port}${UNTERORDNER}${zusatz}`);
+  return seite;
+};
+// Text der Seite und Kennung des Skripts zusammen: So fällt auf, wenn sich Fassungen mischen.
+const stand = async (seite) => `${await seite.textContent('#titel-training')}/${await seite.evaluate(() => document.body.dataset.skript)}`;
+const meldung = (seite) => seite.textContent('#meldung');
+const speicher = (seite) => seite.evaluate(() => caches.keys());
+const markiere = (seite) => seite.evaluate(() => { window.nichtNeuGeladen = true; });
+const unberuehrt = (seite) => seite.evaluate(() => window.nichtNeuGeladen === true);
+const suche = (seite) => seite.evaluate(async () => {
+  const r = await navigator.serviceWorker.getRegistration();
+  await r.update().catch(() => {});
+  const neue = r.installing;
+  if (neue) await new Promise((f) => neue.addEventListener('statechange', () => neue.state !== 'installing' && f()));
+  await new Promise((f) => setTimeout(f, 200));
+});
+const wechsel = (seite) => seite.evaluate(() => { window.probeTraining = !window.probeTraining; return window.probeMeldung.auffrischen(); });
+const warteAufMeldung = (seite) => seite.waitForSelector('#meldung button', { timeout: 5000 });
+
+let fehlgeschlagen = 0;
+async function schritt(name, tun) {
+  try {
+    await tun();
+    console.log(`geht        ${name}`);
+  } catch (fehler) {
+    fehlgeschlagen++;
+    console.log(`geht nicht  ${name}\n${fehler.message}`);
+  }
+}
+
+const FREMD = ['anderes-projekt-v1', 'fitness-app|/ein/|abc', 'fitness-app|/ein/unterordner/tiefer/|abc'];
+const eigener = (fassung) => `fitness-app|${UNTERORDNER}|${fassung}`;
+
+try {
+  let fassung = neueFassung(1);
+  await serverAn();
+  await browserAn();
+  let seite;
+
+  await schritt('Erster Besuch: eingerichtet, keine Meldung', async () => {
+    seite = await oeffne();
+    await seite.evaluate(() => navigator.serviceWorker.ready);
+    await seite.evaluate(async (namen) => {
+      for (const name of namen) await (await caches.open(name)).put('/fremd', new Response('fremd'));
+    }, FREMD);
+    await seite.waitForTimeout(300);
+    assert.equal(await stand(seite), 'Stand 1/1');
+    assert.equal(await meldung(seite), '');
+    assert.deepEqual((await speicher(seite)).sort(), [...FREMD, eigener(fassung)].sort());
+  });
+
+  const BILDER = process.argv[2];
+  const masse = (s) => s.evaluate(() => {
+    const flaechen = [...document.querySelectorAll('a, button, input, textarea')].map((x) => x.getBoundingClientRect()).filter((r) => r.width);
+    return { quer: document.documentElement.scrollWidth - innerWidth, tipp: Math.min(...flaechen.flatMap((r) => [r.width, r.height])) };
+  });
+  await schritt('Drei Reiter: Wechsel, Zurück, Neuladen, je nur ein Bereich', async () => {
+    const s = await oeffne();
+    const sichtbar = () => s.evaluate(() => [...document.querySelectorAll('section')].filter((x) => x.checkVisibility()).map((x) => x.id).join() + '|' + document.querySelector('nav [aria-current]').textContent);
+    assert.equal(await sichtbar(), 'training|Training');
+    await s.click('nav >> text=Verlauf');
+    assert.equal(await sichtbar(), 'verlauf|Verlauf');
+    await s.click('nav >> text=Mehr');
+    assert.equal(await sichtbar(), 'mehr|Mehr');
+    assert.match(await s.textContent('#offline'), /^Bereit/);
+    await s.reload();
+    assert.equal(await sichtbar(), 'mehr|Mehr');
+    await s.goBack();
+    assert.equal(await sichtbar(), 'verlauf|Verlauf');
+    await s.close();
+  });
+  await schritt('320 bis 430 px und Laptop: kein seitliches Scrollen, Tippflächen ab 48 px', async () => {
+    const s = await oeffne();
+    for (const [breite, hoehe] of [[320, 568], [375, 667], [390, 844], [430, 932], [1280, 800]]) {
+      await s.setViewportSize({ width: breite, height: hoehe });
+      for (const ziel of ['#training', '#verlauf', '#mehr', 'testseite.html']) {
+        await s.goto(`http://127.0.0.1:${port}${UNTERORDNER}${ziel}`);
+        if (ziel.endsWith('html')) await s.waitForSelector('html[data-bereit]');
+        const m = await masse(s);
+        assert.ok(m.quer <= 0 && m.tipp >= 48, `${breite} ${ziel} ${JSON.stringify(m)}`);
+        if (BILDER) await s.screenshot({ path: join(BILDER, `${breite}-${ziel.replace(/\W|html/g, '')}.png`) });
+      }
+    }
+    await s.close();
+  });
+
+  await schritt('Browser zu, Server aus, Browser neu: App startet', async () => {
+    await browser.close();
+    await serverAus();
+    await browserAn();
+    seite = await oeffne();
+    assert.equal(await stand(seite), 'Stand 1/1');
+    assert.equal(await seite.evaluate(() => getComputedStyle(document.body).backgroundColor + getComputedStyle(document.documentElement).backgroundColor), 'rgba(0, 0, 0, 0)rgb(18, 33, 28)');
+    assert.equal(await seite.evaluate(async () => (await document.fonts.load('16px Lexend')).length), 1);
+    assert.equal(await seite.evaluate(async () => (await fetch('symbole/symbol-192.png')).ok), true);
+  });
+  await schritt('Ohne Verbindung: auch mit ?zusatz, index.html und unbekannter Seite', async () => {
+    for (const zusatz of ['?a=1#b', 'index.html', 'gibt-es-nicht']) {
+      const zweite = await oeffne(zusatz);
+      assert.equal(await zweite.textContent('#titel-training'), 'Stand 1', zusatz);
+      await zweite.close();
+    }
+  });
+
+  await schritt('Ohne Verbindung: Gerätetest öffnet, zurück geht es zu „Mehr“', async () => {
+    const s = await oeffne('#mehr');
+    await s.click('#mehr a');
+    await s.waitForSelector('html[data-bereit]');
+    await s.click('.zurueck');
+    assert.equal(await s.isVisible('#titel-mehr'), true);
+    await s.close();
+  });
+
+  await serverAn();
+  const vorherige = fassung;
+  fassung = neueFassung(2);
+  await schritt('Neue Fassung während eines Trainings: keine Meldung, kein Neuladen', async () => {
+    await markiere(seite);
+    await wechsel(seite);
+    await suche(seite);
+    assert.equal(await seite.evaluate(async () => Boolean((await navigator.serviceWorker.getRegistration()).waiting)), true);
+    assert.equal(await meldung(seite), '');
+    assert.equal(await unberuehrt(seite), true);
+  });
+  await schritt('Nach dem Training: Meldung, weiter kein Neuladen von selbst', async () => {
+    await wechsel(seite);
+    await warteAufMeldung(seite);
+    assert.match(await meldung(seite), /Neue Fassung bereit/);
+    await seite.waitForTimeout(500);
+    assert.equal(await unberuehrt(seite), true);
+    assert.ok((await speicher(seite)).includes(eigener(vorherige)));
+  });
+  await schritt('Neuladen von Hand ohne Tipp auf die Meldung: alte Fassung bleibt, Meldung wieder da', async () => {
+    await seite.reload();
+    await warteAufMeldung(seite);
+    assert.equal(await stand(seite), 'Stand 1/1');
+  });
+
+  let zweites;
+  await schritt('Tipp: neue Fassung ganz da, nur eigener alter Speicher weg, fremde bleiben', async () => {
+    zweites = await oeffne();
+    await warteAufMeldung(zweites);
+    await markiere(zweites);
+    await seite.click('#meldung button');
+    await seite.waitForTimeout(300);
+    assert.match(await meldung(seite), /Wird geladen/);
+    await seite.waitForFunction(() => document.body.dataset.skript === '2', null, { timeout: 5000 });
+    assert.equal(await stand(seite), 'Stand 2/2');
+    assert.equal(await meldung(seite), '');
+    assert.deepEqual((await speicher(seite)).sort(), [...FREMD, eigener(fassung)].sort());
+    assert.equal(await seite.evaluate(async () => (await (await (await caches.open('anderes-projekt-v1')).match('/fremd')).text())), 'fremd');
+  });
+  await schritt('Zweites Fenster lädt nicht von selbst neu, erst nach eigenem Tipp', async () => {
+    assert.equal(await unberuehrt(zweites), true);
+    await zweites.click('#meldung button');
+    await zweites.waitForFunction(() => document.body.dataset.skript === '2', null, { timeout: 5000 });
+    await zweites.close();
+  });
+  await schritt('Neue Fassung läuft auch ohne Verbindung', async () => {
+    await serverAus();
+    await seite.reload();
+    assert.equal(await stand(seite), 'Stand 2/2');
+    await serverAn();
+  });
+
+  neueFassung(3);
+  await schritt('Eine Datei fehlt auf dem Server: alte Fassung bleibt vollständig, keine Meldung', async () => {
+    gesperrt.add('css/app.css');
+    await suche(seite);
+    assert.equal(await meldung(seite), '');
+    gesperrt.clear();
+    await serverAus();
+    await seite.reload();
+    assert.equal(await stand(seite), 'Stand 2/2');
+    await serverAn();
+  });
+  await schritt('Training beginnt genau nach dem Tipp: kein Neuladen, Meldung erst danach wieder', async () => {
+    await suche(seite);
+    await warteAufMeldung(seite);
+    await markiere(seite);
+    // Erst wenn die neue Fassung wirklich gilt, würde neu geladen. Darauf warten.
+    await seite.evaluate(async () => {
+      const { waiting } = await navigator.serviceWorker.getRegistration();
+      const gilt = new Promise((f) => waiting.addEventListener('statechange', () => waiting.state === 'activated' && f()));
+      document.querySelector('#meldung button').click();
+      window.probeTraining = true;
+      window.probeMeldung.auffrischen();
+      await gilt;
+    });
+    await seite.waitForTimeout(500);
+    assert.equal(await unberuehrt(seite), true);
+    assert.equal(await meldung(seite), '');
+    await wechsel(seite);
+    await warteAufMeldung(seite);
+    await seite.click('#meldung button');
+    await seite.waitForFunction(() => document.body.dataset.skript === '3', null, { timeout: 5000 });
+  });
+
+  await schritt('Manifest: lesbar, Kennung ist der eigene Ordner', async () => {
+    const cdp = await browser.newCDPSession(seite);
+    const { errors } = await cdp.send('Page.getAppManifest');
+    assert.deepEqual(errors, []);
+    const { appId } = await cdp.send('Page.getAppId');
+    assert.equal(appId, `http://127.0.0.1:${port}${UNTERORDNER}`);
+    const { installabilityErrors } = await cdp.send('Page.getInstallabilityErrors');
+    // „in-incognito“ meldet Edge nur, weil es hier ferngesteuert läuft.
+    assert.deepEqual(installabilityErrors.filter((f) => f.errorId !== 'in-incognito'), []);
+  });
+
+  // Kein Sollwert, sondern eine Beobachtung: So arbeitet der Browser.
+  neueFassung(4);
+  await suche(seite);
+  await wechsel(seite);
+  await seite.close();
+  await browser.close();
+  await browserAn();
+  seite = await oeffne();
+  console.log(`Beobachtung App ganz geschlossen, ohne Tipp wieder geöffnet: ${await stand(seite)} (vorher Stand 3/3)`);
+
+  console.log(`Anfragen außerhalb des Unterordners: ${JSON.stringify([...new Set(anfragen.filter((p) => !p.startsWith(UNTERORDNER)))])}`);
+  await schritt('Keine Fehler in der Konsole', async () => {
+    // Die gesperrte Datei und der ausgeschaltete Server gehören zur Prüfung.
+    assert.deepEqual([...new Set(konsole)].filter((z) => !/404|ERR_CONNECTION_REFUSED|ERR_FAILED/.test(z)), []);
+  });
+} finally {
+  await browser?.close().catch(() => {});
+  if (server?.listening) await serverAus();
+  for (const ordner of [kopie, profil]) rmSync(ordner, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 });
+}
+console.log(fehlgeschlagen ? `${fehlgeschlagen} fehlgeschlagen` : 'alles geht');
+process.exitCode = fehlgeschlagen ? 1 : 0;

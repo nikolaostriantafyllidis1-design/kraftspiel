@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<!-- Verbietet dem Browser jede fremde Quelle -->
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; font-src 'self'; img-src 'self'; connect-src 'self'; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'">
+<title>Kraftspiel</title>
+<meta name="theme-color" content="#12211c">
+<meta name="apple-mobile-web-app-title" content="Kraftspiel">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<link rel="manifest" href="app.webmanifest">
+<link rel="icon" href="symbole/symbol.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="symbole/symbol-180.png">
+<link rel="stylesheet" href="css/app.css">
+<script type="module" src="js/app.js"></script>
+</head>
+<body>
+<div id="meldung"></div>
+<main>
+  <section id="training" aria-labelledby="titel-training">
+    <h1 id="titel-training">Training</h1>
+    <p>Eintragen kannst du hier noch nichts. Prüf zuerst, ob dein Handy alles kann, was die App braucht.</p>
+    <a class="haupt" href="testseite.html">Gerätetest öffnen</a>
+  </section>
+  <section id="verlauf" aria-labelledby="titel-verlauf" hidden>
+    <h1 id="titel-verlauf">Verlauf</h1>
+    <p>Noch kein Training. Dein erstes steht hier, sobald du es beendet hast.</p>
+  </section>
+  <section id="mehr" aria-labelledby="titel-mehr" hidden>
+    <h1 id="titel-mehr">Mehr</h1>
+    <ul class="liste">
+      <li><a href="testseite.html"><b>Gerätetest</b><span>Zeigt, was dein Handy mit der App kann</span></a></li>
+      <li><b>Ohne Internet</b><span id="offline" role="status">Noch nicht bereit. Lass die App kurz mit Verbindung offen.</span></li>
+    </ul>
+  </section>
+</main>
+<nav aria-label="Bereiche">
+  <a href="#training" aria-current="page">Training</a>
+  <a href="#verlauf">Verlauf</a>
+  <a href="#mehr">Mehr</a>
+</nav>
+</body>
+</html>

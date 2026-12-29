@@ -11,6 +11,8 @@ Offline-Web-App zum Mitschreiben von Krafttraining. Ohne Konto, ohne Server, ohn
 - Server: `python -m http.server 8775 --bind 127.0.0.1` (im Hintergrund starten, am Ende beenden)
 - Regeln: `../Heller/node/node.exe --test "test/*.test.mjs"`
 - Ablauf: `../Heller/node/node.exe test/ablauf.mjs`
+- Nach jeder Änderung an App-Dateien, vor den Tests: `../Heller/node/node.exe werkzeug/fassung.mjs`
+- Nur nach Änderung am Symbol: `../Heller/node/node.exe werkzeug/symbole.mjs`
 
 ## Grenzen
 - Nur in diesem Ordner ändern. Die Nachbarordner gehören zu anderen Projekten und werden nur gelesen.
