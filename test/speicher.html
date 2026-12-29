@@ -1,0 +1,316 @@
+<!doctype html>
+<html lang="de">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Prüfung des Speichers</title>
+<style>
+  body { font: 16px/1.5 system-ui, sans-serif; max-width: 44rem; margin: 0 auto; padding: 1rem; color: #111; background: #fff }
+  li { margin: .4rem 0 }
+  li b { display: inline-block; min-width: 5.5rem }
+  .nein { background: #ffe1dc }
+  pre { white-space: pre-wrap; margin: .2rem 0 }
+</style>
+<h1>Prüfung des Speichers</h1>
+<p>Arbeitet nur in der Testdatenbank <code id="name"></code> und löscht sie vorher und nachher.
+Ein voller Speicher und das harte Schließen lassen sich nur von außen prüfen, das macht <code>speicher.mjs</code>.</p>
+<p id="summe" role="status">Läuft …</p>
+<ol id="liste"></ol>
+<script type="module">
+import { erstelleSpeicher, UMWANDLUNGEN, VORGABEN } from './speicher.js'
+
+const angaben = new URLSearchParams(location.search)
+const NAME = angaben.get('db') ?? 'fitness-app-pruefung'
+// Diese Seite löscht ihre Datenbank. Die echte darf deshalb nie gemeint sein.
+if (!NAME.startsWith('fitness-app-pruefung')) {
+  document.querySelector('#summe').textContent = 'Abgelehnt: Der Name muss mit „fitness-app-pruefung“ beginnen.'
+  throw new Error('Kein Name einer Testdatenbank')
+}
+document.querySelector('#name').textContent = NAME
+
+const warte = (ms) => new Promise((fertig) => setTimeout(fertig, ms))
+const training = (id, mehr = {}) => ({
+  id, name: 'Test', planId: null, start: 1000, ende: null, status: 'laeuft', notiz: '',
+  uebungen: [{ uebungId: 'bankdruecken-langhantel', pauseSek: 90, notiz: '',
+    saetze: [{ id: `${id}-1`, art: 'normal', kg: 82.5, wdh: 8, sek: null, fertig: true, fertigUm: 1500 }] }],
+  ...mehr,
+})
+const fertiges = (id, start, mehr = {}) => training(id, { start, ende: start + 10, status: 'fertig', ...mehr })
+const text = (wert) => JSON.stringify(wert)
+const gleich = (ist, soll, was = 'Wert') => {
+  if (text(ist) !== text(soll)) throw new Error(`${was}: erwartet ${text(soll)}, bekommen ${text(ist)}`)
+}
+const code = (versprechen) => versprechen.then(() => 'ok', (fehler) => fehler.code ?? `ohne Code: ${fehler}`)
+const loesche = (name) => new Promise((fertig, nein) => {
+  const anfrage = indexedDB.deleteDatabase(name)
+  anfrage.onsuccess = fertig
+  anfrage.onerror = () => nein(anfrage.error)
+})
+const roh = (version) => new Promise((fertig, nein) => {
+  const anfrage = indexedDB.open(NAME, version)
+  anfrage.onsuccess = () => fertig(anfrage.result)
+  anfrage.onerror = () => nein(anfrage.error)
+})
+
+const pruefungen = {
+  async 'Neue Datenbank: Fassung 1, vier Ablagen, leer, Vorgaben gelten'(s) {
+    gleich(await s.leseLaufendes(), null)
+    gleich(await s.leseAlles(), { uebungen: [], trainings: [], plaene: [], einstellungen: {} })
+    gleich(await s.leseEinstellungen(), VORGABEN)
+    const db = await roh()
+    gleich([db.version, [...db.objectStoreNames].sort()], [1, ['einstellungen', 'plaene', 'trainings', 'uebungen']])
+    db.close()
+  },
+  async 'Bitte um dauerhaften Speicher gibt eine klare Antwort'(s) {
+    const antwort = await s.bitteUmDauer()
+    if (!['ja', 'nein', 'unbekannt'].includes(antwort)) throw new Error(antwort)
+    return `Antwort hier: ${antwort}`
+  },
+  async 'Laufendes Training ist nach dem Neuöffnen genau wieder da'(s) {
+    await s.starteTraining(training('a'))
+    s.schliesse()
+    gleich(await neu().leseLaufendes(), training('a'))
+  },
+  async 'Zwanzig gleichzeitige Starts über fünf Verbindungen: genau einer gelingt'() {
+    const viele = Array.from({ length: 5 }, () => neu())
+    const codes = await Promise.all(Array.from({ length: 20 }, (_, i) => code(viele[i % 5].starteTraining(training(`t${i}`)))))
+    gleich(codes.filter((c) => c === 'ok').length, 1, 'gelungen')
+    gleich(codes.filter((c) => c === 'laeuft-schon').length, 19, 'abgelehnt')
+    gleich((await viele[0].leseAlles()).trainings.length, 1, 'gespeichert')
+  },
+  async '200 Änderungen ohne Warten: Reihenfolge stimmt, der letzte Stand gewinnt'(s) {
+    await s.starteTraining(training('a'))
+    s.schliesse()
+    const frisch = neu() // öffnet erst beim ersten Speichern
+    const t = training('a')
+    const reihenfolge = []
+    const alle = []
+    for (let i = 1; i <= 200; i++) {
+      t.notiz = `${i} ${'x'.repeat(i % 3 ? 5 : 50000)}`
+      alle.push(frisch.speichereLaufendes(t).then(() => reihenfolge.push(i)))
+      if (i === 50) await warte(20)
+    }
+    const letzter = t.notiz
+    t.notiz = 'nach dem letzten Speichern geändert'
+    gleich((await frisch.leseLaufendes()).notiz, letzter, 'gelesen direkt nach dem Speichern')
+    await Promise.all(alle)
+    gleich(reihenfolge, [...reihenfolge].sort((a, b) => a - b), 'Reihenfolge')
+    gleich((await neu().leseLaufendes()).notiz, letzter, 'letzter Stand')
+  },
+  async 'Verspätetes Speichern belebt kein beendetes oder verworfenes Training'(s) {
+    await s.starteTraining(training('a'))
+    const ende = s.beendeTraining(fertiges('a', 1000))
+    const spaet = code(s.speichereLaufendes(training('a')))
+    const doppelt = code(s.beendeTraining(fertiges('a', 1000)))
+    await ende
+    gleich([await spaet, await doppelt], ['laeuft-nicht', 'laeuft-nicht'])
+    gleich(await s.leseLaufendes(), null)
+    await s.starteTraining(training('b'))
+    await s.verwerfeLaufendes('b')
+    gleich(await code(s.speichereLaufendes(training('b'))), 'nicht-gefunden')
+    gleich((await s.leseFertige()).map(({ id }) => id), ['a'])
+  },
+  async 'Fertige Trainings: jüngstes zuerst, ändern, löschen'(s) {
+    for (const [id, start] of [['alt', 10], ['jung', 30], ['mitte', 20]]) {
+      await s.starteTraining(training(id, { start }))
+      await s.beendeTraining(fertiges(id, start))
+    }
+    await s.starteTraining(training('jetzt', { start: 99 }))
+    gleich((await s.leseFertige()).map(({ id }) => id), ['jung', 'mitte', 'alt'])
+    await s.aendereFertiges(fertiges('mitte', 20, { name: 'Korrigiert' }))
+    gleich((await s.leseFertige())[1].name, 'Korrigiert')
+    await s.loescheFertiges('alt')
+    gleich((await s.leseFertige()).map(({ id }) => id), ['jung', 'mitte'])
+    gleich(await code(s.loescheFertiges('alt')), 'nicht-gefunden')
+    gleich(await code(s.loescheFertiges('jetzt')), 'nicht-fertig')
+    gleich(await code(s.aendereFertiges(fertiges('jetzt', 99))), 'nicht-fertig')
+    gleich(await code(s.verwerfeLaufendes('jung')), 'laeuft-nicht')
+    gleich(await code(s.starteTraining(training('jung'))), 'laeuft-schon')
+    await s.verwerfeLaufendes('jetzt')
+    gleich(await code(s.starteTraining(training('jung'))), 'id-vergeben')
+    gleich((await s.leseFertige())[0], fertiges('jung', 30))
+  },
+  async 'Unvollständige Trainings werden abgelehnt'(s) {
+    const falsch = [null, {}, training(''), training('a', { start: null }), training('a', { status: 'fertig' }),
+      training('a', { uebungen: undefined }), training('a', { notiz: () => {} })]
+    for (const t of falsch) gleich(await code(s.starteTraining(t)), 'ungueltig')
+    gleich(await s.leseLaufendes(), null)
+  },
+  async 'Eigene Übungen: anlegen, archivieren, zurückholen'(s) {
+    const name = '<img src=x onerror=alert(1)>'
+    const a = await s.legeUebungAn({ name, muskel: 'brust', geraet: 'kabel', art: 'gewicht' })
+    if (!a.id.startsWith('eigen-')) throw new Error(`Kennung ${a.id}`)
+    gleich([a.name, a.archiviert, a.weitereMuskeln], [name, false, []])
+    await s.archiviereUebung(a.id)
+    gleich(await s.leseUebungen(), [{ ...a, archiviert: true }])
+    await s.archiviereUebung(a.id, false)
+    gleich(await s.leseUebungen(), [a])
+    gleich(await code(s.archiviereUebung('fehlt')), 'nicht-gefunden')
+    const ganz = { name: 'Test', muskel: 'brust', geraet: 'kabel', art: 'gewicht' }
+    for (const falsch of [{ name: '  ' }, { muskel: undefined }, { geraet: null }, { art: 'anders' }]) {
+      gleich(await code(s.legeUebungAn({ ...ganz, ...falsch })), 'ungueltig')
+    }
+    gleich((await s.leseUebungen()).length, 1)
+  },
+  async 'Einstellungen: nur Genanntes ändert sich, Unbekanntes wird abgelehnt'(s) {
+    await s.setzeEinstellungen({ ton: false, laufendePause: { endeUm: 5 } })
+    gleich(await s.leseEinstellungen(), { ...VORGABEN, ton: false, laufendePause: { endeUm: 5 } })
+    gleich(await code(s.setzeEinstellungen({ tonn: true })), 'ungueltig')
+  },
+  async 'Sicherung: ausgeben, alles ersetzen, zurückspielen, alles gleich'(s) {
+    await fuelle(s)
+    const daten = JSON.parse(text(await s.leseAlles()))
+    await s.ersetzeAlles({ uebungen: [], trainings: [], plaene: [], einstellungen: {} })
+    gleich((await s.leseAlles()).trainings, [])
+    daten.plaene.push({ id: 'p1', name: 'Plan' })
+    await s.ersetzeAlles(daten)
+    gleich(await neu().leseAlles(), daten)
+  },
+  async 'Beschädigte Sicherung: alter Stand bleibt unverändert'(s) {
+    await fuelle(s)
+    const vorher = await s.leseAlles()
+    const mit = (mehr) => ({ uebungen: [], trainings: [], plaene: [], einstellungen: {}, ...mehr })
+    const falsch = [null, {}, mit({ plaene: undefined }), mit({ einstellungen: [] }), mit({ uebungen: [{ name: 'ohne Kennung' }] }),
+      mit({ trainings: [fertiges('x', 1), fertiges('x', 2)] }), mit({ trainings: [training('x'), training('y')] }),
+      mit({ trainings: [training('x', { status: 'anders' })] }), mit({ trainings: [null] })]
+    for (const daten of falsch) gleich(await code(s.ersetzeAlles(daten)), 'ungueltig')
+    gleich(await s.leseAlles(), vorher)
+  },
+  async 'Während eines Trainings ist Einspielen gesperrt'(s) {
+    await s.starteTraining(training('a'))
+    const vorher = await s.leseAlles()
+    gleich(await code(s.ersetzeAlles({ uebungen: [], trainings: [], plaene: [], einstellungen: {} })), 'laeuft-schon')
+    gleich(await s.leseAlles(), vorher)
+  },
+  async 'Neuer Aufbau: alte Daten werden umgewandelt, nichts geht verloren'(s) {
+    await fuelle(s)
+    const vorher = await s.leseAlles()
+    const spaeter = neu({ umwandlungen: [...UMWANDLUNGEN, umbenennen] })
+    const nachher = await spaeter.leseAlles()
+    gleich(nachher.trainings, vorher.trainings.map((t) => ({ ...t, titel: t.name })))
+    gleich([nachher.uebungen, nachher.einstellungen], [vorher.uebungen, vorher.einstellungen])
+    gleich(await code(s.leseLaufendes()), 'neuere-fassung', 'altes Fenster')
+  },
+  async 'Fehler beim Umwandeln: alte Fassung samt Daten bleibt'(s) {
+    await fuelle(s)
+    const vorher = await s.leseAlles()
+    const kaputt = (db, vorgang) => {
+      vorgang.objectStore('trainings').clear()
+      throw new Error('mit Absicht')
+    }
+    gleich(await code(neu({ umwandlungen: [...UMWANDLUNGEN, kaputt] }).leseAlles()), 'defekt')
+    gleich(await s.leseAlles(), vorher)
+  },
+  async 'Datenbank durch altes Fenster blockiert: klare Meldung, danach geht es weiter'(s) {
+    await fuelle(s)
+    s.schliesse()
+    const stur = await roh()
+    const spaeter = neu({ umwandlungen: [...UMWANDLUNGEN, umbenennen], geduldMs: 200 })
+    gleich(await code(spaeter.leseAlles()), 'gesperrt')
+    stur.close()
+    gleich((await spaeter.leseAlles()).trainings.length, 2)
+  },
+  async 'Verbindung vom System gekappt: nächster Zugriff öffnet von selbst neu'(s) {
+    const echt = IDBDatabase.prototype.transaction
+    let verbindung
+    IDBDatabase.prototype.transaction = function (...a) { verbindung = this; return echt.apply(this, a) }
+    try {
+      await s.starteTraining(training('a'))
+    } finally {
+      IDBDatabase.prototype.transaction = echt
+    }
+    verbindung.close()
+    const erste = s.speichereLaufendes(training('a', { notiz: 'eins' }))
+    await Promise.all([erste, s.speichereLaufendes(training('a', { notiz: 'zwei' }))])
+    gleich((await s.leseLaufendes()).notiz, 'zwei')
+  },
+  async 'Browser verbietet das Speichern: klare Meldung'() {
+    const quelle = await (await fetch('./speicher.js')).text()
+    const rahmen = document.createElement('iframe')
+    rahmen.sandbox = 'allow-scripts'
+    rahmen.hidden = true
+    const antwort = new Promise((fertig) => {
+      addEventListener('message', ({ source, data }) => source === rahmen.contentWindow && fertig(data))
+    })
+    const skript = `const m = await import(URL.createObjectURL(new Blob([${text(quelle).replaceAll('<', '\\u003c')}], { type: 'text/javascript' })))
+      const c = (v) => v.then(() => 'ok', (f) => f.code)
+      parent.postMessage([await c(m.speicher.leseLaufendes()), await c(m.speicher.setzeEinstellungen({ ton: true }))], '*')`
+    rahmen.srcdoc = `<script type="module">${skript}<\/script>`
+    document.body.append(rahmen)
+    const ergebnis = await Promise.race([antwort, warte(5000)])
+    rahmen.remove()
+    gleich(ergebnis, ['gesperrt', 'gesperrt'])
+  },
+  async 'Zweites Fenster wartet, darf nicht schreiben und übernimmt von selbst'(s) {
+    const meldungen = []
+    let frei
+    const istFrei = new Promise((fertig) => { frei = fertig })
+    const gibAb1 = s.belegeFenster({ beiFrei: () => meldungen.push('1 frei') })
+    await warte(100)
+    const zweites = neu()
+    const gibAb2 = zweites.belegeFenster({
+      beiWarten: () => meldungen.push('2 wartet'),
+      beiFrei: () => { meldungen.push('2 frei'); frei() },
+    })
+    await warte(100)
+    await s.starteTraining(training('a', { notiz: 'vom ersten Fenster' }))
+    gleich(await code(zweites.speichereLaufendes(training('a'))), 'anderes-fenster')
+    gibAb1()
+    await istFrei
+    gleich((await zweites.leseLaufendes()).notiz, 'vom ersten Fenster')
+    await zweites.speichereLaufendes(training('a', { notiz: 'vom zweiten' }))
+    gleich(await code(s.speichereLaufendes(training('a'))), 'anderes-fenster')
+    gibAb2()
+    gleich(meldungen, ['1 frei', '2 wartet', '2 frei'])
+  },
+}
+
+const umbenennen = (db, vorgang) => {
+  vorgang.objectStore('trainings').openCursor().onsuccess = ({ target: { result: zeiger } }) => {
+    if (!zeiger) return
+    zeiger.update({ ...zeiger.value, titel: zeiger.value.name })
+    zeiger.continue()
+  }
+}
+const fuelle = async (s) => {
+  for (const [id, start] of [['a', 10], ['b', 20]]) {
+    await s.starteTraining(training(id, { start }))
+    await s.beendeTraining(fertiges(id, start))
+  }
+  await s.legeUebungAn({ name: 'Eigene', muskel: 'brust', geraet: 'kabel', art: 'gewicht' })
+  await s.setzeEinstellungen({ standardpauseSek: 120 })
+}
+
+let offene = []
+const neu = (mehr) => {
+  const s = erstelleSpeicher({ name: NAME, ...mehr })
+  offene.push(s)
+  return s
+}
+
+const ergebnisse = []
+for (const [titel, pruefe] of Object.entries(pruefungen)) {
+  await loesche(NAME)
+  const ergebnis = { titel, geht: true }
+  try {
+    ergebnis.hinweis = await pruefe(neu())
+  } catch (fehler) {
+    ergebnis.geht = false
+    ergebnis.hinweis = String(fehler.stack ?? fehler)
+  }
+  offene.forEach((s) => s.schliesse())
+  offene = []
+  ergebnisse.push(ergebnis)
+  const zeile = document.createElement('li')
+  const wort = document.createElement('b')
+  wort.textContent = ergebnis.geht ? 'geht' : 'geht nicht'
+  zeile.className = ergebnis.geht ? '' : 'nein'
+  zeile.append(wort, titel)
+  if (ergebnis.hinweis) zeile.append(Object.assign(document.createElement('pre'), { textContent: ergebnis.hinweis }))
+  document.querySelector('#liste').append(zeile)
+}
+await loesche(NAME)
+const gut = ergebnisse.filter(({ geht }) => geht).length
+document.querySelector('#summe').textContent = `Fertig: ${gut} von ${ergebnisse.length} gehen.`
+window.ergebnisse = ergebnisse
+</script>
+</html>

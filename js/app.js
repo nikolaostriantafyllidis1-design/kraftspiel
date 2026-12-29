@@ -1,6 +1,7 @@
 // Start und Wechsel der Bildschirme
 import { fassungMelden } from './fassung-melden.js'
-import { zeigeOffline } from './ansichten/mehr.js'
+import { speicher } from './speicher.js'
+import { zeigeDauer, zeigeOffline } from './ansichten/mehr.js'
 
 const reiter = [...document.querySelectorAll('nav a')]
 
@@ -17,8 +18,22 @@ function zeigeReiter() {
 addEventListener('hashchange', zeigeReiter)
 zeigeReiter()
 
-// Trainings gibt es ab Paket 5. Dann fragt diese Funktion die Datenbank.
-const trainingLaeuft = () => false
+const meldung = fassungMelden({
+  behaelter: document.querySelector('#meldung'),
+  trainingLaeuft: async () => Boolean(await speicher.leseLaufendes()),
+})
 
-fassungMelden({ behaelter: document.querySelector('#meldung'), trainingLaeuft })
+// Nur das erste Fenster speichert. Ist es zu, übernimmt das nächste und liest alles frisch.
+const fenster = document.querySelector('#fenster')
+speicher.belegeFenster({
+  beiWarten() {
+    fenster.textContent = 'Die App ist schon in einem anderen Fenster offen. Hier kannst du nur nachsehen.'
+  },
+  beiFrei() {
+    fenster.textContent = ''
+    meldung.auffrischen()
+  },
+})
+
 zeigeOffline(document.querySelector('#offline'))
+zeigeDauer(document.querySelector('#dauer'))

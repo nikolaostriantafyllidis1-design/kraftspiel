@@ -48,14 +48,12 @@ function ersetze(text, alt, neu) {
   assert.equal(text.split(alt).length, 2, `In der App nicht genau einmal gefunden: ${alt}`);
   return text.replace(alt, () => neu);
 }
-// Trainings gibt es noch nicht. Bis dahin schaltet die Prüfung in ihrer Kopie „Training läuft“ selbst.
 function neueFassung(stand) {
   for (const pfad of ['index.html', 'js/app.js']) {
     const inhalt = readFileSync(join(APP, pfad), 'utf8');
     writeFileSync(join(kopie, pfad), pfad === 'index.html'
       ? ersetze(inhalt, '>Training</h1>', `>Stand ${stand}</h1>`)
-      : `${ersetze(ersetze(inhalt, 'trainingLaeuft = () => false', 'trainingLaeuft = () => window.probeTraining === true'),
-        'fassungMelden({', 'window.probeMeldung = fassungMelden({')}\ndocument.body.dataset.skript = '${stand}';\n`);
+      : `${ersetze(inhalt, 'fassungMelden({', 'window.probeMeldung = fassungMelden({')}\ndocument.body.dataset.skript = '${stand}';\n`);
   }
   return schreiben(kopie).fassung;
 }
@@ -87,7 +85,14 @@ const suche = (seite) => seite.evaluate(async () => {
   if (neue) await new Promise((f) => neue.addEventListener('statechange', () => neue.state !== 'installing' && f()));
   await new Promise((f) => setTimeout(f, 200));
 });
-const wechsel = (seite) => seite.evaluate(() => { window.probeTraining = !window.probeTraining; return window.probeMeldung.auffrischen(); });
+// Beginnt ein echtes Training oder verwirft das laufende, im Speicher der App selbst.
+const PROBE = { id: 'probe', name: '', planId: null, start: 1, ende: null, status: 'laeuft', notiz: '', uebungen: [] };
+const wechsel = (seite) => seite.evaluate(async (probe) => {
+  const { speicher } = await import(new URL('js/speicher.js', document.baseURI));
+  if (await speicher.leseLaufendes()) await speicher.verwerfeLaufendes(probe.id);
+  else await speicher.starteTraining(probe);
+  return window.probeMeldung.auffrischen();
+}, PROBE);
 const warteAufMeldung = (seite) => seite.waitForSelector('#meldung button', { timeout: 5000 });
 
 let fehlgeschlagen = 0;
@@ -120,6 +125,28 @@ try {
     assert.equal(await stand(seite), 'Stand 1/1');
     assert.equal(await meldung(seite), '');
     assert.deepEqual((await speicher(seite)).sort(), [...FREMD, eigener(fassung)].sort());
+  });
+
+  await schritt('Zweites Fenster: Hinweis, speichert nichts, übernimmt nach dem Schließen des ersten', async () => {
+    const zweite = await oeffne();
+    const starte = () => zweite.evaluate(async (probe) => {
+      const { speicher } = await import(new URL('js/speicher.js', document.baseURI));
+      return speicher.starteTraining(probe).then(() => 'ok', (fehler) => fehler.code);
+    }, PROBE);
+    await zweite.waitForFunction(() => /anderen Fenster/.test(document.querySelector('#fenster').textContent), null, { timeout: 5000 });
+    assert.equal(await seite.textContent('#fenster'), '');
+    assert.equal(await starte(), 'anderes-fenster');
+    await seite.close();
+    await zweite.waitForFunction(() => document.querySelector('#fenster').textContent === '', null, { timeout: 5000 });
+    assert.equal(await starte(), 'ok');
+    seite = zweite;
+  });
+  await schritt('Neu geladen: Das laufende Training ist noch da', async () => {
+    await seite.reload();
+    const laufendes = await seite.evaluate(async () => (await import(new URL('js/speicher.js', document.baseURI))).speicher.leseLaufendes());
+    assert.deepEqual(laufendes, PROBE);
+    await seite.waitForFunction(() => document.querySelector('#dauer').textContent !== 'Wird geprüft …', null, { timeout: 5000 });
+    await wechsel(seite);
   });
 
   const BILDER = process.argv[2];
@@ -252,14 +279,15 @@ try {
     await warteAufMeldung(seite);
     await markiere(seite);
     // Erst wenn die neue Fassung wirklich gilt, würde neu geladen. Darauf warten.
-    await seite.evaluate(async () => {
+    await seite.evaluate(async (probe) => {
+      const { speicher } = await import(new URL('js/speicher.js', document.baseURI));
       const { waiting } = await navigator.serviceWorker.getRegistration();
       const gilt = new Promise((f) => waiting.addEventListener('statechange', () => waiting.state === 'activated' && f()));
       document.querySelector('#meldung button').click();
-      window.probeTraining = true;
+      await speicher.starteTraining(probe);
       window.probeMeldung.auffrischen();
       await gilt;
-    });
+    }, PROBE);
     await seite.waitForTimeout(500);
     assert.equal(await unberuehrt(seite), true);
     assert.equal(await meldung(seite), '');

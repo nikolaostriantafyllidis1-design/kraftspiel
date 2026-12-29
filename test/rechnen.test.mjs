@@ -242,6 +242,9 @@ describe('vorschlag, Ausnahme beim Gewicht', () => {
     const l = letztes([fertig(80, 8)], [warm(80, 5)]);
     assert.equal(g([warm(50, 5), satz()], 1, l), 80);
   });
+  test('gleiche Zahl bei kg und Wiederholungen: das Gewicht landet nie im Feld Wiederholungen', () => {
+    assert.equal(g([fertig(12.5, 9), satz()], 1, letztes([fertig(10, 10), fertig(10, 10)]), 'wdh'), 10);
+  });
   test('nur der Satz direkt darüber zählt, nicht einer weiter oben', () => {
     assert.equal(g([fertig(85, 10), satz(), satz()], 2, eben), 80);
   });
