@@ -38,6 +38,10 @@ nav a:focus-visible { outline-offset: -4px }
 #meldung button:disabled { border-style: dashed }
 #meldung :focus-visible { outline-color: var(--grund) }
 
+#ausgeblendet { margin-bottom: 16px; color: var(--text) }
+#ausgeblendet button { display: block; min-width: 48px; min-height: 48px; font-weight: 600; text-decoration: underline; text-underline-offset: 4px }
+#ausgeblendet:empty { display: none }
+
 #fenster, #speicherfehler { margin: 12px 16px 0; padding: 12px 16px; border: 2px solid var(--text); border-radius: 10px; font-weight: 600 }
 #fenster button { display: block; width: 100%; min-height: 48px; margin-top: 12px; padding: 8px 16px; border-radius: 10px; background: var(--taste); color: var(--aufTaste); font-weight: 600 }
 #fenster:empty, #speicherfehler:empty { display: none }

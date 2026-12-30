@@ -8,7 +8,7 @@ Geprüft nur in Edge am Laptop. Nicht geprüft: echtes Handy, Installation, Ton,
 ## Nächster Schritt
 Halt 2: Gerätetest durch den Nutzer am Handy, Anleitung in `../Fitness-App-Vorarbeit/27/geraetetest.md`. Die Adresse steht im Git-Remote und nicht in Dateien, weil sie seinen Namen enthält. Paket 7 wartet laut Plan auf das Ergebnis.
 
-Alle 18 Entscheidungen aus `../Fitness-App-Vorarbeit/26/entscheidungen.md` sind gefallen (Empfehlungen übernommen) und stehen im Plan. Was davon die Pakete 4 bis 6 betrifft (5A, 14A, 15A, 16A), ist seit 30.12. gebaut. Der Rest kommt mit den Paketen 7 bis 11.
+Alle 18 Entscheidungen aus `../Fitness-App-Vorarbeit/26/entscheidungen.md` sind gefallen (Empfehlungen übernommen) und stehen im Plan. Was davon die Pakete 4 bis 6 betrifft (5A, 14A, 15A, 16A), ist seit 30.12. gebaut, dazu das Ausblenden eigener Übungen. Der Rest kommt mit den Paketen 7 bis 11.
 
 Entwürfe: Paket 7 bis 10 in `21` bis `24`, Paket 11 siehe `ZUSAMMENFASSUNG.md`.
 
@@ -29,10 +29,9 @@ Stehen in `CLAUDE.md` und im Plan. Selbst gefüllte Lücken:
 
 Das Muster liegt in Git: `git show c641599:muster/b-ein-satz.html`
 
-## Offen
-- Test fehlt: Jede neue Fassung übernimmt ein laufendes Training (13A)
-- Taste zum Ausblenden eigener Übungen fehlt, der Speicher kann es
-- Vor Datenbankfassung 3 die Umwandlung in `js/speicher.js` beheben, siehe `../Fitness-App-Vorarbeit/25/bericht.md`
+## Für später
+- Neue Datenbankfassung: Schritte mit Anfragen in `js/speicher.js` müssen ein Versprechen zurückgeben, sonst läuft der nächste zu früh
+- Der Test „Laufendes Training aus Fassung 1“ in `test/speicher.html` ist eingefroren und wird nie angepasst
 
 ## Urteile
 - 29.12.2026: Richtung B „Ein Satz“

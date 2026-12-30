@@ -11,6 +11,8 @@ export const VORGABEN = { standardpauseSek: 90, ton: true, letzteSicherung: null
 
 // Schritt 0 führt von nichts zu Fassung 1, Schritt 1 von Fassung 1 zu 2 und so weiter.
 // Neue Schritte nur hinten anhängen, alte nie ändern. Ein Schritt wandelt Daten um und löscht keine.
+// Ein Schritt mit Anfragen gibt ein Versprechen zurück, das nach seiner letzten Antwort erfüllt ist.
+// Erst dann beginnt der nächste. Auf anderes als die Datenbank darf er nicht warten, sonst endet der Vorgang vorher.
 // Schlägt ein Schritt fehl, bleibt die alte Fassung samt Daten unverändert.
 export const UMWANDLUNGEN = [
   (db) => {
@@ -101,9 +103,9 @@ export function erstelleSpeicher({ name = 'fitness-app', umwandlungen = UMWANDLU
     let aufgegeben = false
     let ursache = null
     const anfrage = indexedDB.open(name, umwandlungen.length)
-    anfrage.onupgradeneeded = ({ oldVersion }) => {
+    anfrage.onupgradeneeded = async ({ oldVersion }) => {
       try {
-        umwandlungen.slice(oldVersion).forEach((schritt) => schritt(anfrage.result, anfrage.transaction))
+        for (const schritt of umwandlungen.slice(oldVersion)) await schritt(anfrage.result, anfrage.transaction)
       } catch (fehler) {
         ursache = fehler
         anfrage.transaction.abort()

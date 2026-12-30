@@ -1,4 +1,4 @@
-// Übungen suchen, nach Muskel filtern, eigene anlegen und umbenennen
+// Übungen suchen, nach Muskel filtern, eigene anlegen, umbenennen und ausblenden
 import { speicher } from '../speicher.js'
 import { suche } from '../suche.js'
 import { ARTEN, GERAETE, MUSKELN, UEBUNGEN } from '../uebungen.js'
@@ -19,9 +19,10 @@ export function uebungswahl() {
   const umbenennen = feld('umbenennen')
   const namensfehler = feld('name-fehler')
   const speicherfehler = feld('speicherfehler')
+  const hinweis = feld('ausgeblendet')
   let eigene = []
   let zuletzt = []
-  let gewaehlt = null // die eigene Übung, die gerade umbenannt wird
+  let gewaehlt = null // die eigene Übung, die gerade geändert wird
 
   const finde = (nurMuskel = muskel.value) =>
     suche([...UEBUNGEN, ...eigene], text.value, { muskel: nurMuskel, zuletzt, geraete: GERAETE })
@@ -95,7 +96,7 @@ export function uebungswahl() {
     const grund = einwand(sauber, gewaehlt.id)
     namensfehler.textContent = ''
     if (grund) return lehneAb(grund, eingabe, namensfehler)
-    const taste = umbenennen.querySelector('button')
+    const taste = umbenennen.querySelector('.haupt')
     taste.disabled = true
     try {
       const neu = await speicher.benenneUebungUm(gewaehlt.id, sauber)
@@ -103,6 +104,40 @@ export function uebungswahl() {
       // Passt die Suche nicht mehr zum neuen Namen, wäre die Übung sonst verschwunden.
       if (!finde().includes(neu)) text.value = sauber
       zeige()
+      location.replace('#uebungen')
+    } catch (problem) {
+      lehneAb(problem.message, null, namensfehler)
+    } finally {
+      taste.disabled = false
+    }
+  }
+
+  async function setzeArchiviert(uebung, archiviert) {
+    await speicher.archiviereUebung(uebung.id, archiviert)
+    eigene = eigene.map((u) => (u.id === uebung.id ? { ...u, archiviert } : u))
+    zeige()
+  }
+
+  async function blendeAus() {
+    const uebung = gewaehlt
+    const taste = feld('ausblenden')
+    namensfehler.textContent = ''
+    taste.disabled = true
+    try {
+      await setzeArchiviert(uebung, true)
+      const zurueck = document.createElement('button')
+      zurueck.type = 'button'
+      zurueck.textContent = 'Rückgängig'
+      zurueck.addEventListener('click', async () => {
+        try {
+          await setzeArchiviert(uebung, false)
+          hinweis.textContent = `„${uebung.name}“ ist wieder da.`
+          feld('titel-uebungen').focus({ preventScroll: true })
+        } catch (problem) {
+          hinweis.replaceChildren(problem.message, zurueck)
+        }
+      })
+      hinweis.replaceChildren(`„${uebung.name}“ ist ausgeblendet.`, zurueck)
       location.replace('#uebungen')
     } catch (problem) {
       lehneAb(problem.message, null, namensfehler)
@@ -122,7 +157,11 @@ export function uebungswahl() {
     const taste = formular.querySelector('button')
     taste.disabled = true
     try {
-      eigene.push(await speicher.legeUebungAn({ name: sauber, muskel: haupt, geraet, art }))
+      // Ausgeblendet und sonst gleich: wieder zeigen, damit der alte Verlauf dazugehört.
+      const alte = eigene.find((u) => u.archiviert && gleich(u.name, sauber) && u.muskel === haupt && u.geraet === geraet && u.art === art)
+      if (alte) await setzeArchiviert(alte, false)
+      else eigene.push(await speicher.legeUebungAn({ name: sauber, muskel: haupt, geraet, art }))
+      hinweis.textContent = alte ? `„${alte.name}“ war ausgeblendet und ist wieder da.` : ''
       formular.reset()
       text.value = sauber
       muskel.value = ''
@@ -144,6 +183,7 @@ export function uebungswahl() {
   muskel.addEventListener('input', zeige)
   formular.addEventListener('submit', speichere)
   umbenennen.addEventListener('submit', benenneUm)
+  feld('ausblenden').addEventListener('click', blendeAus)
   // Nach dem Neuladen ist keine Übung mehr gewählt.
   if (location.hash === '#uebung-name') location.replace('#uebungen')
   feld('neu-oeffnen').addEventListener('click', () => {

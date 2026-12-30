@@ -195,6 +195,58 @@ const pruefungen = {
     gleich([nachher.uebungen, nachher.einstellungen], [vorher.uebungen, vorher.einstellungen])
     gleich(await code(s.leseLaufendes()), 'neuere-fassung', 'altes Fenster')
   },
+  async 'Zwei Fassungen auf einmal übersprungen: beide Umwandlungen wirken'(s) {
+    await fuelle(s)
+    const vorher = await s.leseAlles()
+    const antwort = (anfrage) => new Promise((ja, nein) => {
+      anfrage.onsuccess = () => ja(anfrage.result)
+      anfrage.onerror = () => nein(anfrage.error)
+    })
+    const ergaenze = (feld) => async (db, vorgang) => {
+      const ablage = vorgang.objectStore('trainings')
+      for (const t of await antwort(ablage.getAll())) await antwort(ablage.put({ ...t, [feld]: true }))
+    }
+    const viele = [...UMWANDLUNGEN, ergaenze('zwei'), ergaenze('drei')]
+    gleich((await neu({ umwandlungen: viele }).leseAlles()).trainings, vorher.trainings.map((t) => ({ ...t, zwei: true, drei: true })))
+  },
+  async 'Zweiter von zwei Schritten scheitert später: alte Fassung samt Daten bleibt'(s) {
+    await fuelle(s)
+    const vorher = await s.leseAlles()
+    const leere = (db, vorgang) => new Promise((ja) => { vorgang.objectStore('trainings').clear().onsuccess = ja })
+    const kaputt = async (db, vorgang) => { await leere(db, vorgang); throw new Error('mit Absicht') }
+    gleich(await code(neu({ umwandlungen: [...UMWANDLUNGEN, leere, kaputt] }).leseAlles()), 'defekt')
+    gleich(await s.leseAlles(), vorher)
+  },
+  // Dieser Aufbau ist eingefroren: So liegt ein Training aus Datenbankfassung 1 auf den Handys. Nie anpassen.
+  async 'Laufendes Training aus Fassung 1 läuft in dieser Fassung weiter'(s) {
+    const alt = { id: 'alt', name: 'Push', planId: null, start: 1000, ende: null, status: 'laeuft', notiz: 'n',
+      uebungen: [{ uebungId: 'bankdruecken-langhantel', pauseSek: 90, notiz: '', saetze: [
+        { id: 'a1', art: 'aufwaermen', kg: 40, wdh: 10, sek: null, fertig: true, fertigUm: 1100 },
+        { id: 'a2', art: 'normal', kg: 82.5, wdh: 8, sek: null, fertig: false, fertigUm: null }] }] }
+    s.schliesse()
+    await loesche(NAME)
+    await new Promise((ja, nein) => {
+      const anfrage = indexedDB.open(NAME, 1)
+      anfrage.onupgradeneeded = () => {
+        const db = anfrage.result
+        for (const ablage of ['uebungen', 'plaene']) db.createObjectStore(ablage, { keyPath: 'id' })
+        db.createObjectStore('einstellungen', { keyPath: 'schluessel' })
+        const trainings = db.createObjectStore('trainings', { keyPath: 'id' })
+        trainings.createIndex('status', 'status')
+        trainings.put(alt)
+      }
+      anfrage.onsuccess = () => { anfrage.result.close(); ja() }
+      anfrage.onerror = () => nein(anfrage.error)
+    })
+    const heute = neu()
+    const da = await heute.leseLaufendes()
+    gleich([da.id, da.start, da.notiz, da.uebungen[0].saetze.map((x) => [x.art, x.kg, x.wdh, x.fertig])],
+      ['alt', 1000, 'n', [['aufwaermen', 40, 10, true], ['normal', 82.5, 8, false]]])
+    da.uebungen[0].saetze[1].fertig = true
+    await heute.speichereLaufendes(da)
+    await heute.beendeTraining({ ...da, status: 'fertig', ende: 2000 })
+    gleich((await heute.leseFertige()).map((t) => t.id), ['alt'])
+  },
   async 'Fehler beim Umwandeln: alte Fassung samt Daten bleibt'(s) {
     await fuelle(s)
     const vorher = await s.leseAlles()

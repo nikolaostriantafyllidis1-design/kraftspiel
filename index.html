@@ -50,6 +50,7 @@
       <select id="suchmuskel"><option value="">Alle</option></select>
     </div>
     <a class="neben" id="neu-oeffnen" href="#uebung-neu">Eigene Übung anlegen</a>
+    <p id="ausgeblendet" role="status"></p>
     <p id="trefferzahl" role="status"></p>
     <ul class="liste" id="treffer"></ul>
   </section>
@@ -71,12 +72,13 @@
   </section>
   <section id="uebung-name" data-reiter="mehr" aria-labelledby="titel-name" hidden>
     <a class="zurueck" href="#uebungen">‹ Übungen</a>
-    <h1 id="titel-name">Umbenennen</h1>
-    <p>Der neue Name gilt auch in deinen alten Trainings.</p>
+    <h1 id="titel-name">Übung ändern</h1>
+    <p>Ein neuer Name gilt auch in deinen alten Trainings. Ausgeblendet fehlt die Übung nur in der Liste, der Verlauf bleibt.</p>
     <form class="felder" id="umbenennen" novalidate>
       <label for="neuer-name">Name</label>
       <input id="neuer-name" name="name" type="text" maxlength="60" autocomplete="off">
       <p id="name-fehler" role="alert"></p>
+      <button class="neben" id="ausblenden" type="button">Ausblenden</button>
       <button class="haupt" type="submit">Speichern</button>
     </form>
   </section>

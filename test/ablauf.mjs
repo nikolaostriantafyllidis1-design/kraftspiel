@@ -62,6 +62,7 @@ const konsole = [];
 let browser;
 async function browserAn() {
   browser = await chromium.launchPersistentContext(profil, { channel: 'msedge', headless: true, viewport: { width: 375, height: 700 } });
+  browser.setDefaultTimeout(10000);
   browser.on('page', (seite) => {
     seite.on('console', (m) => ['error', 'warning'].includes(m.type()) && konsole.push(m.text()));
     seite.on('pageerror', (f) => konsole.push(String(f)));
@@ -210,23 +211,61 @@ try {
     if (BILDER) await seite.screenshot({ path: join(BILDER, 'umbenennen.png') });
     for (const [name, grund] of [['  ', /Namen/], ['bankdrücken', /„Bankdrücken“ gibt es schon/]]) {
       await seite.fill('#neuer-name', name);
-      await seite.click('#umbenennen button');
+      await seite.click('#umbenennen .haupt');
       assert.match(await seite.textContent('#name-fehler'), grund);
     }
     await seite.fill('#neuer-name', ' Rudern am Turm ');
-    await seite.click('#umbenennen button');
+    await seite.click('#umbenennen .haupt');
     await seite.waitForSelector('#uebungen:not([hidden])', { timeout: 5000 });
     assert.deepEqual(await seite.locator('#treffer b').allTextContents(), ['Rudern am Turm']);
     if (BILDER) await seite.screenshot({ path: join(BILDER, 'eigene.png') });
     // Dieselbe Übung darf ihren Namen behalten.
     await seite.click('#treffer a');
-    await seite.click('#umbenennen button');
+    await seite.click('#umbenennen .haupt');
     await seite.waitForSelector('#uebungen:not([hidden])', { timeout: 5000 });
     await seite.click('#treffer a');
     await seite.reload();
     await seite.waitForSelector('#uebungen:not([hidden])', { timeout: 5000 });
     await seite.waitForSelector('#treffer a', { timeout: 5000 });
     assert.equal(await seite.textContent('#treffer a b'), 'Rudern am Turm');
+    await seite.click('nav >> text=Training');
+  });
+
+  await schritt('Eigene Übung ausblenden: weg aus der Liste, rückgängig, neu angelegt ist sie dieselbe', async () => {
+    const namen = () => seite.locator('#treffer b').allTextContents();
+    const kennungen = () => seite.evaluate(async () => (await (await import(new URL('js/speicher.js', document.baseURI))).speicher.leseUebungen()).map((u) => [u.id, u.archiviert]));
+    const blendeAus = async () => {
+      await seite.click('#treffer a');
+      await seite.click('#ausblenden');
+      await seite.waitForSelector('#uebungen:not([hidden])', { timeout: 5000 });
+    };
+    await seite.click('nav >> text=Mehr');
+    await seite.click('#mehr >> text=Übungen');
+    await seite.fill('#suchtext', 'Rudern am Turm');
+    const vorher = await kennungen();
+    await seite.click('#treffer a');
+    if (BILDER) await seite.screenshot({ path: join(BILDER, 'aendern.png') });
+    await seite.goBack();
+    await blendeAus();
+    assert.deepEqual(await namen(), []);
+    assert.match(await seite.textContent('#ausgeblendet'), /„Rudern am Turm“ ist ausgeblendet/);
+    if (BILDER) await seite.screenshot({ path: join(BILDER, 'ausgeblendet.png') });
+    await seite.click('#ausgeblendet button');
+    await seite.waitForSelector('#treffer a', { timeout: 5000 });
+    assert.deepEqual(await kennungen(), vorher);
+    assert.equal(await seite.evaluate(() => document.activeElement.id), 'titel-uebungen');
+
+    await blendeAus();
+    await seite.reload();
+    await seite.waitForTimeout(300);
+    assert.equal(await seite.locator('#treffer a').count(), 0);
+    await seite.fill('#suchtext', 'Rudern am Turm');
+    await seite.click('#neu-oeffnen');
+    await seite.selectOption('#neu-muskel', 'brust');
+    await seite.click('#neu button');
+    await seite.waitForSelector('#uebungen:not([hidden])', { timeout: 5000 });
+    assert.deepEqual(await namen(), ['Rudern am Turm']);
+    assert.deepEqual(await kennungen(), vorher);
     await seite.click('nav >> text=Training');
   });
 
@@ -412,6 +451,11 @@ try {
   await browserAn();
   seite = await oeffne();
   console.log(`Beobachtung App ganz geschlossen, ohne Tipp wieder geöffnet: ${await stand(seite)} (vorher Stand 3/3)`);
+  await schritt('Die neue Fassung übernimmt das laufende Training', async () => {
+    assert.equal(await stand(seite), 'Stand 4/4');
+    const laufendes = await seite.evaluate(async () => (await import(new URL('js/speicher.js', document.baseURI))).speicher.leseLaufendes());
+    assert.deepEqual(laufendes, PROBE);
+  });
 
   console.log(`Anfragen außerhalb des Unterordners: ${JSON.stringify([...new Set(anfragen.filter((p) => !p.startsWith(UNTERORDNER)))])}`);
   await schritt('Keine Fehler in der Konsole', async () => {
