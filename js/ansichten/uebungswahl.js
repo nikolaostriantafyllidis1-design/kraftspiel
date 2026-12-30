@@ -16,10 +16,12 @@ export function uebungswahl() {
   const zahl = feld('trefferzahl')
   const formular = feld('neu')
   const fehler = feld('neu-fehler')
+  const speicherfehler = feld('speicherfehler')
   let eigene = []
   let zuletzt = []
 
-  const finde = () => suche([...UEBUNGEN, ...eigene], text.value, { muskel: muskel.value, zuletzt })
+  const finde = (nurMuskel = muskel.value) =>
+    suche([...UEBUNGEN, ...eigene], text.value, { muskel: nurMuskel, zuletzt, geraete: GERAETE })
 
   function zeile(uebung) {
     const name = document.createElement('b')
@@ -34,21 +36,29 @@ export function uebungswahl() {
     return li
   }
 
+  function nichtsGefunden() {
+    return muskel.value && finde('').length
+      ? `Nichts gefunden bei „${MUSKELN[muskel.value]}“. Stell den Muskel auf „Alle“.`
+      : 'Nichts gefunden. Leg die Übung selbst an.'
+  }
+
   function zeige() {
     const treffer = finde()
-    zahl.textContent = ['Nichts gefunden. Leg die Übung selbst an.', '1 Übung'][treffer.length] ?? `${treffer.length} Übungen`
+    zahl.textContent = treffer.length === 0 ? nichtsGefunden() : treffer.length === 1 ? '1 Übung' : `${treffer.length} Übungen`
     feld('treffer').replaceChildren(...treffer.map(zeile))
   }
 
   // Auch nach dem Übernehmen von einem anderen Fenster aufrufen, dort kann etwas dazugekommen sein.
   async function lade() {
+    fehler.textContent = ''
     try {
       const [uebungen, fertige] = await Promise.all([speicher.leseUebungen(), speicher.leseFertige()])
       eigene = uebungen
       zuletzt = [...new Set(fertige.flatMap((training) => training.uebungen.map((u) => u.uebungId)))]
+      speicherfehler.textContent = ''
       zeige()
     } catch (grund) {
-      zahl.textContent = grund.message
+      speicherfehler.textContent = grund.message
     }
   }
 

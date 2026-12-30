@@ -17,8 +17,15 @@ function zeigeBereich() {
     else r.removeAttribute('aria-current')
   }
   scrollTo(0, 0)
+  return gewaehlt
 }
-addEventListener('hashchange', zeigeBereich)
+addEventListener('hashchange', () => {
+  const ueberschrift = zeigeBereich().querySelector('h1')
+  // Lag der Fokus im verlassenen Bereich, geht es bei der neuen Überschrift weiter.
+  if (document.activeElement !== document.body && document.activeElement.checkVisibility()) return
+  ueberschrift.tabIndex = -1
+  ueberschrift.focus({ preventScroll: true })
+})
 zeigeBereich()
 
 const uebungen = uebungswahl()

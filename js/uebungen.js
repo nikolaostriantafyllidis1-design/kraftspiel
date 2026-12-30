@@ -102,7 +102,8 @@ export const UEBUNGEN = [
   { id: 'beinheben-haengend', name: 'Beinheben hängend', muskel: 'bauch', weitereMuskeln: ['unterarme'], geraet: 'koerpergewicht', art: 'koerpergewicht', suchworte: ['Hanging Leg Raise', 'Leg Raises', 'Knieheben hängend'] },
   { id: 'bauchroller', name: 'Bauchroller', muskel: 'bauch', weitereMuskeln: ['schultern', 'ruecken'], geraet: 'sonstiges', art: 'koerpergewicht', suchworte: ['Ab Wheel', 'Ab Roller', 'Bauchrad', 'Ab Wheel Rollout'] },
   // Gesäß
-  { id: 'hip-thrust-langhantel', name: 'Hip Thrust', muskel: 'gesaess', weitereMuskeln: ['beinrueckseite', 'beinvorderseite'], geraet: 'langhantel', art: 'gewicht', suchworte: ['Hüftstoßen', 'Hüftheben', 'Beckenheben', 'Glute Bridge'] },
+  { id: 'hip-thrust-langhantel', name: 'Hip Thrust', muskel: 'gesaess', weitereMuskeln: ['beinrueckseite', 'beinvorderseite'], geraet: 'langhantel', art: 'gewicht', suchworte: ['Hüftstoßen', 'Hüftheben'] },
+  { id: 'beckenheben', name: 'Beckenheben', muskel: 'gesaess', weitereMuskeln: ['beinrueckseite'], geraet: 'koerpergewicht', art: 'koerpergewicht', suchworte: ['Glute Bridge', 'Brücke'] },
   { id: 'abduktoren-maschine', name: 'Abduktorenmaschine', muskel: 'gesaess', weitereMuskeln: [], geraet: 'maschine', art: 'gewicht', suchworte: ['Abduktoren', 'Hip Abduction', 'Außenschenkel', 'Beine auseinanderdrücken'] },
   { id: 'kickback-kabelzug', name: 'Kickbacks am Kabelzug', muskel: 'gesaess', weitereMuskeln: ['beinrueckseite'], geraet: 'kabelzug', art: 'gewicht', suchworte: ['Glute Kickback', 'Cable Kickback', 'Beinrückheben', 'Po-Kickback'] },
   { id: 'swing-kettlebell', name: 'Kettlebell Swing', muskel: 'gesaess', weitereMuskeln: ['beinrueckseite', 'ruecken'], geraet: 'kettlebell', art: 'gewicht', suchworte: ['Kettlebell-Schwingen', 'Kugelhantel Schwung', 'KB Swing'] },

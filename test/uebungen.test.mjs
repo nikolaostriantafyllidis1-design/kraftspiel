@@ -18,6 +18,13 @@ test('Jede Übung ist vollständig und nutzt nur bekannte Werte', () => {
   }
 })
 
+test('Der Gerätename zählt mit, „Glute Bridge“ führt zur Übung ohne Hantel', () => {
+  for (const [text, id] of [['kniebeuge langhantel', 'kniebeuge-langhantel'], ['beinpresse maschine', 'beinpresse-maschine'],
+    ['trizepsdrücken kabelzug', 'trizepsdruecken-kabelzug'], ['glute bridge', 'beckenheben']]) {
+    assert.ok(suche(UEBUNGEN, text, { geraete: GERAETE }).some((u) => u.id === id), text)
+  }
+})
+
 test('IDs und Namen gibt es nur einmal, zu jedem Muskel gibt es Übungen', () => {
   einmalig(UEBUNGEN.map((u) => u.id))
   einmalig(UEBUNGEN.map((u) => klein(u.name)))
@@ -47,6 +54,7 @@ bauchroller
 beinbeuger-liegend-maschine
 beinbeuger-sitzend-maschine
 beinheben-haengend
+beckenheben
 beinpresse-maschine
 beinstrecker-maschine
 brustpresse-maschine

@@ -1,7 +1,7 @@
 # Stand: Kraftspiel (Ordner Fitness-App)
 
 ## Stand (29.12.2026)
-Pakete 1, 2, 4, 5 und 6 sind fertig: Rechenregeln (4), Speicher mit einem laufenden Training und einem schreibenden Fenster (5), 83 Übungen mit Suche und eigenen Übungen unter „Mehr“ (6). Online steht nur Paket 2, der Rest ist lokal committet. Sätze eintragen kann man noch nicht.
+Pakete 1, 2, 4, 5 und 6 sind fertig: Rechenregeln (4), Speicher mit einem laufenden Training und einem schreibenden Fenster (5), 84 Übungen mit Suche und eigenen Übungen unter „Mehr“ (6). Online steht nur Paket 2, der Rest ist lokal committet. Sätze eintragen kann man noch nicht.
 
 Geprüft nur in Edge am Laptop. Nicht geprüft: echtes Handy, Installation, Ton, Bildschirm an.
 

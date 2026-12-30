@@ -106,6 +106,13 @@ describe('letztesMal', () => {
     }
   });
 
+  test('Übung im jüngsten Training ohne fertigen Satz: das davor gilt', () => {
+    const davor = training(T0 - TAG, [uebung(BANK, [fertig(80, 10)])]);
+    for (const saetze of [[], [satz({ kg: 90, wdh: 3 })]]) {
+      assert.deepEqual(r.letztesMal([davor, training(T0, [uebung(BANK, saetze)])], BANK).normal.map((s) => s.kg), [80]);
+    }
+  });
+
   test('ein laufendes Training zählt nicht, das fertige davor gilt', () => {
     const davor = training(T0 - TAG, [uebung(BANK, [fertig(80, 10)])]);
     const jetzt = laufend(T0, [uebung(BANK, [fertig(90, 3)])]);

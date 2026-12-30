@@ -33,7 +33,8 @@ export function letztesMal(trainings, uebungId) {
   for (const training of trainings) {
     if (training.status !== 'fertig') continue
     if (juengstes && training.start <= juengstes.start) continue
-    const gefunden = training.uebungen.find((u) => u.uebungId === uebungId)
+    // Ohne fertigen Satz wurde die Übung nicht gemacht. Dann gelten die Werte davor.
+    const gefunden = training.uebungen.find((u) => u.uebungId === uebungId && u.saetze.some((s) => s.fertig))
     if (gefunden) {
       juengstes = training
       uebung = gefunden

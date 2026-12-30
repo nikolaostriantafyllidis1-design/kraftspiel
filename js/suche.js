@@ -31,9 +31,9 @@ function stelle(ziele, gesucht) {
 }
 
 // Je kleiner, desto besser. Jedes gesuchte Wort muss vorkommen, sonst null.
-function bewerte(uebung, gesuchte) {
+function bewerte(uebung, gesuchte, geraete) {
   const name = woerter(uebung.name);
-  const suchworte = (uebung.suchworte ?? []).flatMap(woerter);
+  const suchworte = [...(uebung.suchworte ?? []), geraete[uebung.geraet]].flatMap(woerter);
   let mittendrin = 0;
   let nurSuchwort = 0;
   for (const gesucht of gesuchte) {
@@ -58,15 +58,16 @@ function bewerte(uebung, gesuchte) {
  * @param {object} [wahl]
  * @param {string} [wahl.muskel] nur Übungen für diesen Muskel, leer = alle
  * @param {string[]} [wahl.zuletzt] IDs zuletzt benutzter Übungen, jüngste zuerst
+ * @param {object} [wahl.geraete] Gerätenamen je Kennung, sie gelten wie Suchworte
  */
-export function suche(uebungen, text, { muskel, zuletzt = [] } = {}) {
+export function suche(uebungen, text, { muskel, zuletzt = [], geraete = {} } = {}) {
   const gesuchte = woerter(text);
   const treffer = [];
   for (const uebung of uebungen) {
     if (uebung.archiviert) continue;
     const haupt = !muskel || uebung.muskel === muskel;
     if (!haupt && !uebung.weitereMuskeln?.includes(muskel)) continue;
-    const wertung = bewerte(uebung, gesuchte);
+    const wertung = bewerte(uebung, gesuchte, geraete);
     if (!wertung) continue;
     const platz = zuletzt.indexOf(uebung.id);
     treffer.push({

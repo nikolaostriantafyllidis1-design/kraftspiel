@@ -159,13 +159,14 @@ try {
     assert.equal((await treffer())[0], 'Bankdrücken');
     await seite.selectOption('#suchmuskel', 'waden');
     assert.deepEqual(await treffer(), []);
-    assert.match(await seite.textContent('#trefferzahl'), /Nichts gefunden/);
+    assert.match(await seite.textContent('#trefferzahl'), /„Waden“.*„Alle“/);
     await seite.selectOption('#suchmuskel', '');
 
     const boese = '<img src=x onerror=alert(1)>';
     await seite.fill('#suchtext', boese);
     await seite.click('#neu-oeffnen');
     assert.equal(await seite.inputValue('#neu-name'), boese);
+    assert.equal(await seite.evaluate(() => document.activeElement.id), 'titel-neu');
     await seite.click('#neu button');
     assert.match(await seite.textContent('#neu-fehler'), /Muskel/);
     await seite.selectOption('#neu-muskel', 'brust');
@@ -176,6 +177,7 @@ try {
     await seite.click('#neu button');
     await seite.waitForSelector('#uebungen:not([hidden])', { timeout: 5000 });
     assert.deepEqual(await treffer(), [boese]);
+    assert.equal(await seite.evaluate(() => document.activeElement.id), 'titel-uebungen');
     assert.equal(await seite.locator('#treffer img').count(), 0);
     await seite.goBack();
     assert.equal(await seite.isVisible('#titel-uebungen'), true);
@@ -183,6 +185,21 @@ try {
     await seite.reload();
     await seite.waitForFunction((n) => document.querySelectorAll('#treffer li').length === n, alle + 1, { timeout: 5000 });
     await seite.click('nav >> text=Training');
+  });
+
+  await schritt('Speicher gesperrt: Meldung schon auf der Startseite, sie bleibt beim Suchen stehen', async () => {
+    const s = await browser.newPage();
+    await s.addInitScript(() => { IDBFactory.prototype.open = () => { throw new DOMException('', 'SecurityError'); }; });
+    await s.goto(`http://127.0.0.1:${port}${UNTERORDNER}`);
+    await s.waitForFunction(() => document.querySelector('#speicherfehler').textContent, null, { timeout: 5000 });
+    const text = await s.textContent('#speicherfehler');
+    await s.click('nav >> text=Mehr');
+    await s.click('#mehr >> text=Übungen');
+    await s.fill('#suchtext', 'bank');
+    assert.equal(await s.isVisible('#speicherfehler'), true);
+    assert.equal(await s.textContent('#speicherfehler'), text);
+    assert.equal(await s.textContent('#treffer b'), 'Bankdrücken');
+    await s.close();
   });
 
   const BILDER = process.argv[2];
