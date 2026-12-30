@@ -17,15 +17,18 @@ function zeigeBereich() {
     else r.removeAttribute('aria-current')
   }
   scrollTo(0, 0)
-  return gewaehlt
 }
 addEventListener('hashchange', () => {
-  const ueberschrift = zeigeBereich().querySelector('h1')
+  zeigeBereich()
   // Lag der Fokus im verlassenen Bereich, geht es bei der neuen Überschrift weiter.
   if (document.activeElement !== document.body && document.activeElement.checkVisibility()) return
+  zurUeberschrift()
+})
+function zurUeberschrift() {
+  const ueberschrift = bereiche.find((b) => !b.hidden).querySelector('h1')
   ueberschrift.tabIndex = -1
   ueberschrift.focus({ preventScroll: true })
-})
+}
 zeigeBereich()
 
 const uebungen = uebungswahl()
@@ -35,15 +38,23 @@ const meldung = fassungMelden({
   trainingLaeuft: async () => Boolean(await speicher.leseLaufendes()),
 })
 
-// Nur das erste Fenster speichert. Ist es zu, übernimmt das nächste und liest alles frisch.
+// Nur ein Fenster speichert. Ist es zu oder tippe ich hier auf die Taste, übernimmt dieses und liest alles frisch.
 const fenster = document.querySelector('#fenster')
+const hinweis = document.createElement('span')
+hinweis.textContent = 'Die App ist schon in einem anderen Fenster offen. Hier kannst du nur nachsehen.'
+const hierWeiter = document.createElement('button')
+hierWeiter.type = 'button'
+hierWeiter.textContent = 'Hier weitermachen'
+hierWeiter.addEventListener('click', () => speicher.uebernimmFenster())
 speicher.belegeFenster({
   beiWarten() {
-    fenster.textContent = 'Die App ist schon in einem anderen Fenster offen. Hier kannst du nur nachsehen.'
+    fenster.replaceChildren(hinweis, hierWeiter)
     uebungen.lade()
   },
   beiFrei() {
-    fenster.textContent = ''
+    const getippt = document.activeElement === hierWeiter
+    fenster.replaceChildren()
+    if (getippt) zurUeberschrift()
     meldung.auffrischen()
     uebungen.lade()
   },

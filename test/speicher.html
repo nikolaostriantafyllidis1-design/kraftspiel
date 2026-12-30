@@ -145,6 +145,11 @@ const pruefungen = {
     await s.archiviereUebung(a.id, false)
     gleich(await s.leseUebungen(), [a])
     gleich(await code(s.archiviereUebung('fehlt')), 'nicht-gefunden')
+    const neuer = await s.benenneUebungUm(a.id, 'Neuer Name')
+    gleich(neuer, { ...a, name: 'Neuer Name' })
+    gleich(await s.leseUebungen(), [neuer])
+    gleich([await code(s.benenneUebungUm(a.id, ' ')), await code(s.benenneUebungUm('fehlt', 'x'))], ['ungueltig', 'nicht-gefunden'])
+    await s.benenneUebungUm(a.id, name)
     const ganz = { name: 'Test', muskel: 'brust', geraet: 'kabel', art: 'gewicht' }
     for (const falsch of [{ name: '  ' }, { muskel: undefined }, { geraet: null }, { art: 'anders' }]) {
       gleich(await code(s.legeUebungAn({ ...ganz, ...falsch })), 'ungueltig')
@@ -261,6 +266,36 @@ const pruefungen = {
     gleich(await code(s.speichereLaufendes(training('a'))), 'anderes-fenster')
     gibAb2()
     gleich(meldungen, ['1 frei', '2 wartet', '2 frei'])
+  },
+  async 'Übernehmen auf Wunsch, hin und zurück: immer schreibt genau ein Fenster'(s) {
+    const meldungen = []
+    const zweites = neu()
+    const melde = (nr) => ({ beiFrei: () => meldungen.push(`${nr} frei`), beiWarten: () => meldungen.push(`${nr} wartet`) })
+    const gibAb1 = s.belegeFenster(melde(1))
+    await warte(100)
+    const gibAb2 = zweites.belegeFenster(melde(2))
+    await warte(100)
+    await s.starteTraining(training('a', { notiz: '0' }))
+    s.uebernimmFenster() // arbeitet schon, also ohne Wirkung
+    await warte(100)
+    gleich(meldungen.splice(0), ['1 frei', '2 wartet'])
+    for (let i = 1; i <= 6; i++) {
+      const [arbeitet, wartet] = i % 2 ? [s, zweites] : [zweites, s]
+      const zuletzt = arbeitet.speichereLaufendes(training('a', { notiz: String(i) }))
+      wartet.uebernimmFenster()
+      wartet.uebernimmFenster() // Doppeltipp
+      await zuletzt
+      await warte(150)
+      gleich(meldungen.splice(0).sort(), i % 2 ? ['1 wartet', '2 frei'] : ['1 frei', '2 wartet'])
+      gleich((await wartet.leseLaufendes()).notiz, String(i))
+      gleich(await code(arbeitet.speichereLaufendes(training('a'))), 'anderes-fenster')
+    }
+    // Das verdrängte Fenster steht wieder an und übernimmt von selbst.
+    gibAb1()
+    await warte(150)
+    gleich(meldungen, ['2 frei'])
+    gleich(await code(zweites.speichereLaufendes(training('a'))), 'ok')
+    gibAb2()
   },
 }
 

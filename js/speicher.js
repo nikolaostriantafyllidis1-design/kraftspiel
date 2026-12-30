@@ -88,6 +88,7 @@ export function erstelleSpeicher({ name = 'fitness-app', umwandlungen = UMWANDLU
   let db = null
   let oeffnung = null
   let fenster = 'ungeprueft' // 'ungeprueft' | 'wartet' | 'frei'
+  let uebernimm = () => {}
 
   const trenne = () => {
     db = null
@@ -177,6 +178,8 @@ export function erstelleSpeicher({ name = 'fitness-app', umwandlungen = UMWANDLU
       oeffnung ??= oeffne()
       return await oeffnung.then((verbindung) => {
         db = verbindung
+        // Während des Öffnens kann ein anderes Fenster übernommen haben.
+        if (art === 'readwrite') verlange(fenster !== 'wartet', 'anderes-fenster')
         return beginne(verbindung, ablagen, art, arbeit)
       })
     } catch (fehler) {
@@ -244,34 +247,61 @@ export function erstelleSpeicher({ name = 'fitness-app', umwandlungen = UMWANDLU
         return () => {}
       }
       fenster = 'wartet'
-      const abbruch = new AbortController()
+      const schloss = `${name}-fenster`
+      let zu = false
       let gibAb
       const abgegeben = new Promise((erfuelle) => { gibAb = erfuelle })
-      const schloss = `${name}-fenster`
-      const halte = () => {
-        if (abbruch.signal.aborted) return
-        starte()
-        return abgegeben
-      }
-      const versuche = async () => {
+      let warten = new AbortController()
+      let versuch = 0
+
+      // Bittet um das Schloss und behält es, bis dieses Fenster es abgibt oder ein anderes übernimmt.
+      // Liefert false, wenn es gerade nicht frei ist.
+      const fordere = async (wahl) => {
+        const meiner = ++versuch
+        const gilt = () => !zu && meiner === versuch
         let bekommen = false
-        await navigator.locks.request(schloss, { ifAvailable: true }, (frei) => {
-          bekommen = Boolean(frei)
-          return frei && halte()
-        })
-        if (bekommen || abbruch.signal.aborted) return
-        queueMicrotask(beiWarten)
-        await navigator.locks.request(schloss, { signal: abbruch.signal }, halte)
+        try {
+          await navigator.locks.request(schloss, wahl, (frei) => {
+            if (!frei || !gilt()) return
+            bekommen = true
+            starte()
+            return abgegeben
+          })
+        } catch (fehler) {
+          if (!gilt()) return true
+          if (fehler.name !== 'AbortError') starte()
+          // Ein anderes Fenster hat übernommen: ab jetzt nichts mehr schreiben und wieder anstellen.
+          else if (bekommen) warte()
+          return true
+        }
+        return bekommen
       }
-      versuche().catch((fehler) => {
-        if (fehler.name !== 'AbortError') starte()
+      const warte = () => {
+        fenster = 'wartet'
+        queueMicrotask(beiWarten)
+        warten = new AbortController()
+        fordere({ signal: warten.signal })
+      }
+      uebernimm = () => {
+        if (zu || fenster !== 'wartet') return
+        // Erst übernehmen, dann das eigene Anstehen beenden: So zählt nur noch der neue Versuch.
+        fordere({ steal: true })
+        warten.abort()
+      }
+      fordere({ ifAvailable: true }).then((bekommen) => {
+        if (!bekommen && !zu && versuch === 1) warte()
       })
       return () => {
+        zu = true
         fenster = 'wartet'
-        abbruch.abort()
+        warten.abort()
         gibAb()
       }
     },
+
+    // Holt das Arbeiten in dieses wartende Fenster. Es folgt beiFrei, im anderen Fenster beiWarten.
+    // Was dort schon gespeichert wird, wird noch fertig, erst danach liest dieses Fenster.
+    uebernimmFenster: () => uebernimm(),
 
     // --- Laufendes Training --------------------------------------------------
     leseLaufendes: () => lies(['trainings'], (ablage, nach, antworte) =>
@@ -316,6 +346,19 @@ export function erstelleSpeicher({ name = 'fitness-app', umwandlungen = UMWANDLU
         ablage('uebungen').add(kopie)
         antworte(kopie)
       }),
+
+    // Trainings verweisen auf die id. Der neue Name gilt deshalb auch im alten Verlauf.
+    benenneUebungUm: (id, name) => schreibe(['uebungen'], { id, name },
+      (daten) => {
+        pruefeId(daten)
+        verlange(typeof daten.name === 'string' && daten.name.trim() !== '')
+      },
+      (kopie, ablage, nach, antworte) => nach(ablage('uebungen').get(id), (alt) => {
+        verlange(alt, 'nicht-gefunden')
+        const neu = { ...alt, name: kopie.name }
+        ablage('uebungen').put(neu)
+        antworte(neu)
+      })),
 
     archiviereUebung: (id, archiviert = true) => schreibe(['uebungen'], { id, archiviert }, pruefeId,
       (kopie, ablage, nach) => nach(ablage('uebungen').get(id), (alt) => {

@@ -1,4 +1,4 @@
-// Übungen suchen, nach Muskel filtern, eigene anlegen
+// Übungen suchen, nach Muskel filtern, eigene anlegen und umbenennen
 import { speicher } from '../speicher.js'
 import { suche } from '../suche.js'
 import { ARTEN, GERAETE, MUSKELN, UEBUNGEN } from '../uebungen.js'
@@ -16,9 +16,12 @@ export function uebungswahl() {
   const zahl = feld('trefferzahl')
   const formular = feld('neu')
   const fehler = feld('neu-fehler')
+  const umbenennen = feld('umbenennen')
+  const namensfehler = feld('name-fehler')
   const speicherfehler = feld('speicherfehler')
   let eigene = []
   let zuletzt = []
+  let gewaehlt = null // die eigene Übung, die gerade umbenannt wird
 
   const finde = (nurMuskel = muskel.value) =>
     suche([...UEBUNGEN, ...eigene], text.value, { muskel: nurMuskel, zuletzt, geraete: GERAETE })
@@ -29,10 +32,21 @@ export function uebungswahl() {
     const angaben = document.createElement('span')
     const teile = [MUSKELN[uebung.muskel], GERAETE[uebung.geraet]]
     if (uebung.geraet === 'kurzhantel' && uebung.art === 'gewicht') teile.push('Gewicht einer Hantel')
-    if (eigene.includes(uebung)) teile.push('Eigene')
-    angaben.textContent = teile.join(' · ')
     const li = document.createElement('li')
-    li.append(name, angaben)
+    if (eigene.includes(uebung)) {
+      teile.push('Eigene')
+      // Nur eigene lassen sich ändern, darum sind nur sie antippbar.
+      const link = document.createElement('a')
+      link.href = '#uebung-name'
+      link.append(name, angaben)
+      link.addEventListener('click', () => {
+        gewaehlt = uebung
+        namensfehler.textContent = ''
+        umbenennen.elements.name.value = uebung.name
+      })
+      li.append(link)
+    } else li.append(name, angaben)
+    angaben.textContent = teile.join(' · ')
     return li
   }
 
@@ -62,19 +76,48 @@ export function uebungswahl() {
     }
   }
 
-  function lehneAb(grund, ziel) {
-    fehler.textContent = grund
+  function lehneAb(grund, ziel, wohin = fehler) {
+    wohin.textContent = grund
     ziel?.focus()
+  }
+
+  // Was gegen den Namen spricht, sonst nichts. `ausser`: die Übung, die ihn schon trägt.
+  function einwand(name, ausser) {
+    if (!name) return 'Gib der Übung einen Namen.'
+    const schonDa = [...UEBUNGEN, ...eigene].find((u) => !u.archiviert && u.id !== ausser && gleich(u.name, name))
+    return schonDa && `„${schonDa.name}“ gibt es schon.`
+  }
+
+  async function benenneUm(ereignis) {
+    ereignis.preventDefault()
+    const eingabe = umbenennen.elements.name
+    const sauber = eingabe.value.trim()
+    const grund = einwand(sauber, gewaehlt.id)
+    namensfehler.textContent = ''
+    if (grund) return lehneAb(grund, eingabe, namensfehler)
+    const taste = umbenennen.querySelector('button')
+    taste.disabled = true
+    try {
+      const neu = await speicher.benenneUebungUm(gewaehlt.id, sauber)
+      eigene = eigene.map((u) => (u.id === neu.id ? neu : u))
+      // Passt die Suche nicht mehr zum neuen Namen, wäre die Übung sonst verschwunden.
+      if (!finde().includes(neu)) text.value = sauber
+      zeige()
+      location.replace('#uebungen')
+    } catch (problem) {
+      lehneAb(problem.message, null, namensfehler)
+    } finally {
+      taste.disabled = false
+    }
   }
 
   async function speichere(ereignis) {
     ereignis.preventDefault()
     const { name, muskel: haupt, geraet, art } = Object.fromEntries(new FormData(formular))
     const sauber = name.trim()
-    const schonDa = [...UEBUNGEN, ...eigene].find((u) => !u.archiviert && gleich(u.name, sauber))
+    const grund = einwand(sauber)
     fehler.textContent = ''
-    if (!sauber) return lehneAb('Gib der Übung einen Namen.', formular.name)
-    if (schonDa) return lehneAb(`„${schonDa.name}“ gibt es schon.`, formular.name)
+    if (grund) return lehneAb(grund, formular.name)
     if (!haupt) return lehneAb('Wähle den Muskel aus.', formular.muskel)
     const taste = formular.querySelector('button')
     taste.disabled = true
@@ -100,6 +143,9 @@ export function uebungswahl() {
   text.addEventListener('input', zeige)
   muskel.addEventListener('input', zeige)
   formular.addEventListener('submit', speichere)
+  umbenennen.addEventListener('submit', benenneUm)
+  // Nach dem Neuladen ist keine Übung mehr gewählt.
+  if (location.hash === '#uebung-name') location.replace('#uebungen')
   feld('neu-oeffnen').addEventListener('click', () => {
     fehler.textContent = ''
     if (finde().length === 0) formular.name.value = text.value.trim()

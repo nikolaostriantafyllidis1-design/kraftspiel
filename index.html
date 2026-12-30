@@ -19,7 +19,7 @@
 </head>
 <body>
 <div id="meldung"></div>
-<p id="fenster" role="status"></p>
+<div id="fenster" role="status"></div>
 <p id="speicherfehler" role="alert"></p>
 <main>
   <section id="training" aria-labelledby="titel-training">
@@ -34,7 +34,7 @@
   <section id="mehr" aria-labelledby="titel-mehr" hidden>
     <h1 id="titel-mehr">Mehr</h1>
     <ul class="liste">
-      <li><a href="#uebungen"><b>Übungen</b><span>Ansehen, suchen, eigene anlegen</span></a></li>
+      <li><a href="#uebungen"><b>Übungen</b><span>Ansehen, suchen, eigene anlegen und umbenennen</span></a></li>
       <li><a href="testseite.html"><b>Gerätetest</b><span>Zeigt, was dein Handy mit der App kann</span></a></li>
       <li><b>Ohne Internet</b><span id="offline" role="status">Noch nicht bereit. Lass die App kurz mit Verbindung offen.</span></li>
       <li><b>Deine Daten</b><span id="dauer" role="status">Wird geprüft …</span></li>
@@ -66,6 +66,17 @@
       <label for="neu-art">Was trägst du je Satz ein?</label>
       <select id="neu-art" name="art"></select>
       <p id="neu-fehler" role="alert"></p>
+      <button class="haupt" type="submit">Speichern</button>
+    </form>
+  </section>
+  <section id="uebung-name" data-reiter="mehr" aria-labelledby="titel-name" hidden>
+    <a class="zurueck" href="#uebungen">‹ Übungen</a>
+    <h1 id="titel-name">Umbenennen</h1>
+    <p>Der neue Name gilt auch in deinen alten Trainings.</p>
+    <form class="felder" id="umbenennen" novalidate>
+      <label for="neuer-name">Name</label>
+      <input id="neuer-name" name="name" type="text" maxlength="60" autocomplete="off">
+      <p id="name-fehler" role="alert"></p>
       <button class="haupt" type="submit">Speichern</button>
     </form>
   </section>

@@ -95,6 +95,7 @@ const wechsel = (seite) => seite.evaluate(async (probe) => {
 }, PROBE);
 const warteAufMeldung = (seite) => seite.waitForSelector('#meldung button', { timeout: 5000 });
 
+const BILDER = process.argv[2];
 let fehlgeschlagen = 0;
 async function schritt(name, tun) {
   try {
@@ -135,6 +136,16 @@ try {
     }, PROBE);
     await zweite.waitForFunction(() => /anderen Fenster/.test(document.querySelector('#fenster').textContent), null, { timeout: 5000 });
     assert.equal(await seite.textContent('#fenster'), '');
+    assert.equal(await starte(), 'anderes-fenster');
+    const wartet = (s) => s.waitForSelector('#fenster button', { timeout: 5000 });
+    const arbeitet = (s) => s.waitForSelector('#fenster:empty', { state: 'attached', timeout: 5000 });
+    if (BILDER) await zweite.screenshot({ path: join(BILDER, 'zweites-fenster.png') });
+    assert.ok((await zweite.locator('#fenster button').boundingBox()).height >= 48);
+    await zweite.click('#fenster button');
+    await Promise.all([arbeitet(zweite), wartet(seite)]);
+    assert.equal(await zweite.evaluate(() => document.activeElement.id), 'titel-training');
+    await seite.click('#fenster button');
+    await Promise.all([arbeitet(seite), wartet(zweite)]);
     assert.equal(await starte(), 'anderes-fenster');
     await seite.close();
     await zweite.waitForFunction(() => document.querySelector('#fenster').textContent === '', null, { timeout: 5000 });
@@ -187,6 +198,38 @@ try {
     await seite.click('nav >> text=Training');
   });
 
+  await schritt('Eigene Übung umbenennen: nur eigene antippbar, gleiche Namen abgelehnt, bleibt nach Neuladen', async () => {
+    await seite.click('nav >> text=Mehr');
+    await seite.click('#mehr >> text=Übungen');
+    await seite.fill('#suchtext', '');
+    assert.equal(await seite.locator('#treffer a').count(), 1);
+    await seite.fill('#suchtext', 'img');
+    await seite.click('#treffer a');
+    assert.equal(await seite.inputValue('#neuer-name'), '<img src=x onerror=alert(1)>');
+    assert.equal(await seite.textContent('nav [aria-current]'), 'Mehr');
+    if (BILDER) await seite.screenshot({ path: join(BILDER, 'umbenennen.png') });
+    for (const [name, grund] of [['  ', /Namen/], ['bankdrücken', /„Bankdrücken“ gibt es schon/]]) {
+      await seite.fill('#neuer-name', name);
+      await seite.click('#umbenennen button');
+      assert.match(await seite.textContent('#name-fehler'), grund);
+    }
+    await seite.fill('#neuer-name', ' Rudern am Turm ');
+    await seite.click('#umbenennen button');
+    await seite.waitForSelector('#uebungen:not([hidden])', { timeout: 5000 });
+    assert.deepEqual(await seite.locator('#treffer b').allTextContents(), ['Rudern am Turm']);
+    if (BILDER) await seite.screenshot({ path: join(BILDER, 'eigene.png') });
+    // Dieselbe Übung darf ihren Namen behalten.
+    await seite.click('#treffer a');
+    await seite.click('#umbenennen button');
+    await seite.waitForSelector('#uebungen:not([hidden])', { timeout: 5000 });
+    await seite.click('#treffer a');
+    await seite.reload();
+    await seite.waitForSelector('#uebungen:not([hidden])', { timeout: 5000 });
+    await seite.waitForSelector('#treffer a', { timeout: 5000 });
+    assert.equal(await seite.textContent('#treffer a b'), 'Rudern am Turm');
+    await seite.click('nav >> text=Training');
+  });
+
   await schritt('Speicher gesperrt: Meldung schon auf der Startseite, sie bleibt beim Suchen stehen', async () => {
     const s = await browser.newPage();
     await s.addInitScript(() => { IDBFactory.prototype.open = () => { throw new DOMException('', 'SecurityError'); }; });
@@ -202,7 +245,6 @@ try {
     await s.close();
   });
 
-  const BILDER = process.argv[2];
   const masse = (s) => s.evaluate(() => {
     const flaechen = [...document.querySelectorAll('a, button, input, select, textarea')].map((x) => x.getBoundingClientRect()).filter((r) => r.width);
     return { quer: document.documentElement.scrollWidth - innerWidth, tipp: Math.min(...flaechen.flatMap((r) => [r.width, r.height])) };
@@ -226,7 +268,7 @@ try {
     const s = await oeffne();
     for (const [breite, hoehe] of [[320, 568], [375, 667], [390, 844], [430, 932], [1280, 800]]) {
       await s.setViewportSize({ width: breite, height: hoehe });
-      for (const ziel of ['#training', '#verlauf', '#mehr', '#uebungen', '#uebung-neu', 'testseite.html']) {
+      for (const ziel of ['#training', '#verlauf', '#mehr', '#uebungen', '#uebung-neu', '#uebung-name', 'testseite.html']) {
         await s.goto(`http://127.0.0.1:${port}${UNTERORDNER}${ziel}`);
         if (ziel.endsWith('html')) await s.waitForSelector('html[data-bereit]');
         const m = await masse(s);

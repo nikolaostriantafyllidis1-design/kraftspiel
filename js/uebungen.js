@@ -11,6 +11,7 @@ export const MUSKELN = {
   gesaess: 'Gesäß',
   beinvorderseite: 'Beinvorderseite',
   beinrueckseite: 'Beinrückseite',
+  schenkelinnenseite: 'Schenkelinnenseite',
   waden: 'Waden',
 }
 
@@ -122,7 +123,8 @@ export const UEBUNGEN = [
   { id: 'rumaenisches-kreuzheben-kurzhantel', name: 'Rumänisches Kreuzheben mit Kurzhanteln', muskel: 'beinrueckseite', weitereMuskeln: ['gesaess', 'ruecken'], geraet: 'kurzhantel', art: 'gewicht', suchworte: ['RDL', 'Romanian Deadlift', 'Dumbbell RDL'] },
   { id: 'beinbeuger-liegend-maschine', name: 'Beinbeuger liegend', muskel: 'beinrueckseite', weitereMuskeln: ['waden'], geraet: 'maschine', art: 'gewicht', suchworte: ['Leg Curl liegend', 'Lying Leg Curl', 'Beincurls', 'Beinbeugen', 'Hamstring Curl'] },
   { id: 'beinbeuger-sitzend-maschine', name: 'Beinbeuger sitzend', muskel: 'beinrueckseite', weitereMuskeln: ['waden'], geraet: 'maschine', art: 'gewicht', suchworte: ['Leg Curl sitzend', 'Seated Leg Curl', 'Beincurls', 'Beinbeugen', 'Hamstring Curl'] },
-  { id: 'adduktoren-maschine', name: 'Adduktorenmaschine', muskel: 'beinrueckseite', weitereMuskeln: [], geraet: 'maschine', art: 'gewicht', suchworte: ['Adduktoren', 'Hip Adduction', 'Innenschenkel', 'Beine zusammendrücken'] },
+  // Schenkelinnenseite
+  { id: 'adduktoren-maschine', name: 'Adduktorenmaschine', muskel: 'schenkelinnenseite', weitereMuskeln: [], geraet: 'maschine', art: 'gewicht', suchworte: ['Adduktoren', 'Hip Adduction', 'Innenschenkel', 'Beine zusammendrücken'] },
   // Waden
   { id: 'wadenheben-stehend-maschine', name: 'Wadenheben stehend', muskel: 'waden', weitereMuskeln: [], geraet: 'maschine', art: 'gewicht', suchworte: ['Standing Calf Raise', 'Calf Raises', 'Wadenmaschine stehend'] },
   { id: 'wadenheben-sitzend-maschine', name: 'Wadenheben sitzend', muskel: 'waden', weitereMuskeln: [], geraet: 'maschine', art: 'gewicht', suchworte: ['Seated Calf Raise', 'Calf Raises', 'Wadenmaschine sitzend'] },
