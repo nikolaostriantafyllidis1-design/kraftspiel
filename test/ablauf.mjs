@@ -1,6 +1,7 @@
 // Prüft die App in Edge an einer Kopie, in einem Unterordner einer Adresse wie später online.
 //   ../Heller/node/node.exe test/ablauf.mjs [Ordner für Bilder]
 // Ohne Angabe läuft alles. Mit TEIL=training und TEIL=geruest laufen die zwei Hälften gleichzeitig.
+// NUR="Pause|Beenden" führt nur Schritte aus, deren Name passt.
 // Der Server hört nur auf 127.0.0.1, auf einem freien Port, und endet mit der Prüfung.
 import assert from 'node:assert/strict';
 import { cpSync, existsSync, mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
@@ -103,6 +104,7 @@ let fehlgeschlagen = 0;
 let teil = 'immer'; // wozu die folgenden Schritte gehören
 async function schritt(name, tun) {
   if (process.env.TEIL && teil !== 'immer' && teil !== process.env.TEIL) return;
+  if (process.env.NUR && teil !== 'immer' && !new RegExp(process.env.NUR).test(name)) return;
   try {
     await tun();
     console.log(`geht        ${name}`);
@@ -330,6 +332,8 @@ try {
   teil = 'training';
   // --- Training: Sätze eintragen ---------------------------------------------
   const laufendes = () => seite.evaluate(async () => (await import(new URL('js/speicher.js', document.baseURI))).speicher.leseLaufendes());
+  // Gespeichert wird sofort, aber nicht im selben Augenblick.
+  const wartetBis = async (tun) => { for (let i = 0; i < 40; i++) { if (await tun()) return; await seite.waitForTimeout(50); } throw new Error(`Kam nicht: ${tun}`); };
   const satz = async (u, i) => (await laufendes()).uebungen[u].saetze[i];
   const zahl = (name) => seite.locator(`[data-feld="${name}"] input`);
   const grau = (name) => zahl(name).getAttribute('placeholder');
@@ -572,6 +576,7 @@ try {
     await seite.press('#trainingsname', 'Enter');
     assert.equal(await seite.isVisible('#titel-beenden'), true);
     await bild('u1-beenden');
+    await wartetBis(async () => (await laufendes()).name === 'Brust <b>');
     await seite.reload();
     await seite.waitForSelector('#beenden:not([hidden]) #nachtrag input');
     assert.equal(await seite.inputValue('#trainingsname'), 'Brust <b>');
@@ -766,8 +771,166 @@ try {
     assert.equal(await ids(), 'unterarmstuetz');
   });
 
+  // --- Pause ---------------------------------------------------------------------
+  // Stellt die Uhr der Seite vor und tut so, als käme die App aus dem Hintergrund zurück.
+  const stelleVor = (sek) => seite.evaluate((ms) => {
+    window.echteUhr ??= Date.now;
+    window.vor = (window.vor ?? 0) + ms;
+    Date.now = () => window.echteUhr() + window.vor;
+    document.dispatchEvent(new Event('visibilitychange'));
+  }, sek * 1000);
+  const uhrStand = () => seite.getAttribute('.pausenuhr', 'data-zustand');
+  const rest = async () => { const [m, s] = (await seite.textContent('.pausenuhr b')).split(':').map(Number); return m * 60 + s; };
+  const etwa = (ist, soll) => assert.ok(ist <= soll && ist >= soll - 2, `${ist} statt etwa ${soll}`);
+  const signale = () => seite.evaluate(() => window.signale);
+  const pauseGespeichert = () => seite.evaluate(async () => (await (await import(new URL('js/speicher.js', document.baseURI))).speicher.leseEinstellungen()).laufendePause);
+  const zaehleSignale = () => seite.addInitScript(() => {
+    window.signale = { ton: 0, vibration: 0, wach: 0 };
+    const start = OscillatorNode.prototype.start;
+    OscillatorNode.prototype.start = function (...w) { window.signale.ton++; return start.apply(this, w); };
+    Navigator.prototype.vibrate = () => { window.signale.vibration++; return true; };
+    WakeLock.prototype.request = async () => {
+      window.signale.wach++;
+      const griff = new EventTarget();
+      griff.release = async () => { window.signale.wach--; griff.dispatchEvent(new Event('release')); };
+      return griff;
+    };
+  });
+
+  await schritt('Pause: startet mit dem Haken, ±15, Neuladen, pünktliches Ende mit genau einem Signal', async () => {
+    await zaehleSignale();
+    await raeumeAuf();
+    assert.equal((await signale()).wach, 0);
+    await beginne();
+    await nimm('bankdruecken-langhantel');
+    assert.equal((await signale()).wach, 1);
+    assert.match(await seite.textContent('.pausenwahl'), /Pause 1:30, Schritt 2,5 kg/);
+    await trage('80', '8');
+    const lage = () => seite.evaluate(() => [...document.querySelectorAll('.lauf input, .lauf .haupt, .kacheln')].filter((e) => e.checkVisibility()).map((e) => e.getBoundingClientRect().top));
+    const vorher = await lage();
+    await hake();
+    assert.deepEqual(await lage(), vorher);
+    etwa(await rest(), 90);
+    await bild('p1-laeuft');
+    await seite.click('.pausenuhr >> text=+15'); etwa(await rest(), 105);
+    await seite.click('.pausenuhr >> text=−15'); await seite.click('.pausenuhr >> text=−15'); etwa(await rest(), 75);
+    const { satzId, endeUm } = await pauseGespeichert();
+    assert.equal(satzId, (await satz(0, 0)).id);
+    await seite.reload();
+    await seite.waitForSelector('.pausenuhr[data-zustand="laeuft"]');
+    etwa(await rest(), 75);
+    assert.equal((await pauseGespeichert()).endeUm, endeUm);
+    await kachel(2).click(); // Der erste Tipp gibt nach dem Neuladen den Ton wieder frei.
+    await stelleVor(await rest() - 2);
+    assert.equal(await uhrStand(), 'laeuft');
+    await seite.waitForSelector('.pausenuhr[data-zustand="vorbei"]', { timeout: 5000 });
+    await seite.waitForTimeout(1300);
+    const { ton, vibration } = await signale();
+    assert.deepEqual([ton, vibration], [3, 1]); // ein Signal aus drei Tönen
+    await bild('p2-vorbei');
+    await seite.click('.pausenuhr >> text=Weiter');
+    assert.equal(await uhrStand(), 'aus');
+    assert.equal(await pauseGespeichert(), null);
+  });
+
+  await schritt('Pause: Haken zurück und Löschen stoppen nur die eigene, zwei Minuten im Hintergrund, Hinweis in anderen Reitern', async () => {
+    await raeumeAuf();
+    await beginne();
+    await nimm('bankdruecken-langhantel');
+    await trage('80', '8'); await hake(2);
+    await kachel(0).click(); await hake();
+    assert.equal(await uhrStand(), 'laeuft');
+    await kachel(1).click(); await hake();
+    assert.equal(await uhrStand(), 'aus');
+    await hake();
+    assert.equal(await uhrStand(), 'laeuft');
+    await seite.click('.lauf >> text=Ordnen');
+    await seite.waitForSelector('#pausenhinweis');
+    assert.match(await seite.textContent('#pausenhinweis'), /^Pause 1:/);
+    await seite.click('[aria-label="Satz 2 löschen"]');
+    assert.equal(await seite.isVisible('#pausenhinweis'), false);
+    await seite.waitForFunction(async () => (await (await import(new URL('js/speicher.js', document.baseURI))).speicher.leseEinstellungen()).laufendePause === null);
+    await seite.click('#ordnen .zurueck');
+    await kachel(0).click();
+    await hake();
+    await stelleVor(120);
+    assert.equal(await seite.textContent('.pausenuhr b'), 'Pause vorbei');
+    assert.match(await seite.textContent('.pausenuhr span'), /^seit 0:3[0-2]$/);
+    assert.equal((await signale()).ton, 0);
+    await seite.click('nav >> text=Mehr');
+    assert.equal(await seite.textContent('#pausenhinweis'), 'Pause vorbei');
+    await bild('p3-hinweis');
+    await seite.click('#pausenhinweis');
+    await beende();
+    assert.equal(await uhrStand().catch(() => 'aus'), 'aus');
+    assert.equal(await seite.evaluate(() => document.documentElement.classList.contains('pause-vorbei')), false);
+    assert.equal(await pauseGespeichert(), null);
+    assert.equal((await signale()).wach, 0);
+  });
+
+  await schritt('Pause und Schritt je Übung: gelten nur für diese, auch im nächsten Training, ohne Pause, ohne Ton', async () => {
+    await raeumeAuf();
+    await beginne();
+    await nimm('bankdruecken-langhantel');
+    await seite.click('.pausenwahl');
+    await istDa('einstellen');
+    for (let i = 0; i < 6; i++) await seite.click('#pause-mehr');
+    await seite.click('#schritt-mehr');
+    assert.deepEqual([await seite.textContent('#pause-wert'), await seite.textContent('#schritt-wert')], ['3:00', '5 kg']);
+    await seite.click('#pausenton');
+    await bild('p4-einstellen');
+    await seite.click('#einstellen .zurueck');
+    await trage('80', '8');
+    await seite.locator('[data-feld="kg"] button').last().click();
+    assert.equal(await zahl('kg').inputValue(), '85');
+    await hake();
+    etwa(await rest(), 180);
+    await nimm('unterarmstuetz');
+    assert.equal(await seite.isVisible('.pausenwahl'), false);
+    await seite.click('.pausenuhr >> text=Weiter');
+    assert.equal(await seite.locator('.pausenwahl span').first().textContent(), 'Pause 1:30');
+    await seite.click('.pausenwahl');
+    assert.equal(await seite.isVisible('#schritt-zeile'), false);
+    for (let i = 0; i < 6; i++) await seite.click('#pause-weniger');
+    assert.equal(await seite.textContent('#pause-wert'), 'Keine');
+    await seite.click('#einstellen .zurueck');
+    await zahl('sek').fill('45'); await hake();
+    assert.equal(await uhrStand(), 'aus');
+    await beende();
+    await beginne();
+    await nimm('bankdruecken-langhantel');
+    assert.match(await seite.textContent('.pausenwahl'), /Pause 3:00, Schritt 5 kg/);
+    await seite.reload();
+    await seite.waitForSelector('.lauf');
+    await hake();
+    await stelleVor(await rest() - 1);
+    await seite.waitForSelector('.pausenuhr[data-zustand="vorbei"]', { timeout: 5000 });
+    await seite.waitForTimeout(300);
+    const { ton, vibration } = await signale();
+    assert.deepEqual([ton, vibration], [0, 1]);
+    // Aufräumen: übliche Werte für die nächsten Schritte
+    await seite.evaluate(async () => (await import(new URL('js/speicher.js', document.baseURI))).speicher.setzeEinstellungen({ jeUebung: {}, ton: true }));
+    await raeumeAuf();
+  });
+
+  await schritt('Pause im zweiten Fenster: erst nach „Hier weitermachen“, dann mit derselben Restzeit', async () => {
+    await beginne();
+    await nimm('bankdruecken-langhantel');
+    await trage('80', '8'); await hake();
+    const zweite = await oeffne();
+    await zweite.waitForSelector('#fenster button');
+    await zweite.waitForSelector('.lauf', { state: 'attached' });
+    assert.equal(await zweite.getAttribute('.pausenuhr', 'data-zustand'), 'aus');
+    await zweite.click('#fenster button');
+    await zweite.waitForSelector('.pausenuhr[data-zustand="laeuft"]');
+    await seite.waitForFunction(() => document.querySelector('.pausenuhr').dataset.zustand === 'aus');
+    assert.notEqual(await pauseGespeichert(), null);
+    await zweite.close();
+    await seite.waitForSelector('.pausenuhr[data-zustand="laeuft"]');
+  });
+
   await schritt('Zweites Fenster: Beenden, Verwerfen und Ordnen sind dort nicht offen', async () => {
-    for (const ziel of ['#beenden', '#verwerfen', '#ordnen']) {
+    for (const ziel of ['#beenden', '#verwerfen', '#ordnen', '#einstellen']) {
       const zweite = await oeffne(ziel);
       await zweite.waitForSelector('#fenster button');
       await zweite.waitForSelector('#training:not([hidden]) .lauf');
@@ -804,6 +967,10 @@ try {
       await seite.click('#verwerfen .haupt');
       await seite.click('#fortsetzen');
       await pruefe('training', '.lauf .haupt');
+      await seite.click('.pausenuhr >> text=Weiter');
+      await seite.click('.pausenwahl'); await istDa('einstellen');
+      await pruefe('einstellen');
+      await seite.click('#einstellen .zurueck');
       await seite.click('.lauf >> text=Ordnen'); await istDa('ordnen');
       await seite.locator('#ordnen-uebungen button').last().click();
       await pruefe('ordnen');
@@ -835,6 +1002,18 @@ try {
         if (m.quer > 0 || m.tipp < 48) fehler.push(`${breite} ${id}: ${JSON.stringify(m)}`);
         for (const v of await verdeckt()) fehler.push(`${breite} ${id} verdeckt: ${v}`);
         await bild(`t12-${breite}-${id}`);
+        // Mit laufender und mit abgelaufener Pause darf ebenso nichts verdeckt sein.
+        if (id === 'klimmzuege-obergriff') {
+          await zahl('wdh').fill('8'); await hake();
+          for (const zeit of [0, 200]) {
+            await stelleVor(zeit);
+            const p = await masse(seite);
+            if (p.quer > 0 || p.tipp < 48) fehler.push(`${breite} Pause ${zeit}: ${JSON.stringify(p)}`);
+            for (const v of await verdeckt()) fehler.push(`${breite} Pause ${zeit} verdeckt: ${v}`);
+            await bild(`t13-${breite}-pause-${zeit}`);
+          }
+          await seite.click('.pausenuhr >> text=Weiter');
+        }
       }
       const vorher = await lage();
       await zahl('kg').click();

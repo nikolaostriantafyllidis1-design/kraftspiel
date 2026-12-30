@@ -2,14 +2,16 @@
 // Regelnummern beziehen sich auf Abschnitt 5 im Umsetzungsplan.
 import { neuesTraining } from '../ablauf-regeln.js'
 import { anzahlSaetze, leseKg, leseSek, leseWdh, letztesMal, vorschlag } from '../rechnen.js'
-import { neueId, speicher } from '../speicher.js'
+import { alsUhr, erstellePausenuhr, erstelleTon, erstelleWachhalter } from '../pausenuhr.js'
+import { neueId, speicher, VORGABEN } from '../speicher.js'
 import { GERAETE } from '../uebungen.js'
 import { abschlussansicht } from './abschluss.js'
+import { einstellenansicht } from './einstellen.js'
 import { ordnenansicht } from './ordnen.js'
 import { bau, satzName, satzNummer, satzText, zahlText } from './teile.js'
 
 const FELDER = {
-  kg: { lese: leseKg, tastatur: 'decimal', schritt: 2.5, von: 0, name: 'Gewicht', hilfe: 'Nur Zahlen wie 82,5' },
+  kg: { lese: leseKg, tastatur: 'decimal', von: 0, name: 'Gewicht', hilfe: 'Nur Zahlen wie 82,5' },
   wdh: { lese: leseWdh, tastatur: 'numeric', schritt: 1, von: 1, name: 'Wiederholungen', hilfe: 'Ganze Zahl von 1 bis 999' },
   sek: { lese: leseSek, tastatur: 'numeric', schritt: 5, von: 1, name: 'Sekunden', hilfe: 'Ganze Zahl von 1 bis 3600' },
 }
@@ -35,9 +37,50 @@ export function trainingsansicht({ findeUebung, oeffneWahl, beiWechsel }) {
   const aktuelles = () => ansicht
   const nenne = (id) => findeUebung(id)?.name ?? 'Unbekannte Übung'
   const ordnen = ordnenansicht({ aktuelles, nenne })
+
+  // --- Pause (Regel 10) und Bildschirm an (Regel 11) ---
+  let einstellungen = { ...VORGABEN }
+  let darfSchreiben = false
+  const ton = erstelleTon({ istAn: () => einstellungen.ton })
+  const wachhalter = erstelleWachhalter()
+  const pausenhinweis = document.getElementById('pausenhinweis')
+  const uhrPlatz = bau('div')
+  const uhr = erstellePausenuhr({
+    behaelter: uhrPlatz, ton,
+    speicher: {
+      lies: async () => (await speicher.leseEinstellungen()).laufendePause,
+      schreibe: (pause) => speicher.setzeEinstellungen({ laufendePause: pause }),
+    },
+    beiFehler: (fehler) => ansicht?.melde(fehler),
+    // In den anderen Bereichen zeigt eine Zeile oben die Pause.
+    beiAnzeige: (text) => { pausenhinweis.textContent = text },
+  })
+
+  // Was für diese Übung gilt: der gemerkte Wert, sonst der übliche.
+  const werte = (id) => ({
+    pauseSek: einstellungen.standardpauseSek,
+    schrittKg: findeUebung(id)?.geraet === 'kurzhantel' ? 2 : 2.5,
+    ...einstellungen.jeUebung[id],
+  })
+  function merke(id, neu) {
+    einstellungen.jeUebung = { ...einstellungen.jeUebung, [id]: { ...einstellungen.jeUebung[id], ...neu } }
+    ansicht.zeichne()
+    return speicher.setzeEinstellungen({ jeUebung: einstellungen.jeUebung })
+  }
+  const einstellen = einstellenansicht({
+    aktuelles, nenne, werte, merke,
+    ton: () => einstellungen.ton,
+    setzeTon(an) {
+      einstellungen.ton = an
+      return speicher.setzeEinstellungen({ ton: an })
+    },
+  })
+
   const abschluss = abschlussansicht({
     aktuelles, nenne,
     async beiEnde(meldung) {
+      uhr.ueberspringe()
+      ton.ruhe()
       ansicht?.schliesse()
       ansicht = null
       ordnen.vergiss()
@@ -54,26 +97,38 @@ export function trainingsansicht({ findeUebung, oeffneWahl, beiWechsel }) {
     ruhe.hidden = Boolean(ansicht)
     vergessen.hidden = !frage
     behaelter.hidden = frage
+    if (ansicht && darfSchreiben && !frage) wachhalter.an()
+    else wachhalter.aus()
     // Während des Trainings zählt jede Zeile auf dem Schirm.
     ueberschrift.classList.toggle('nur-vorlesen', Boolean(ansicht))
   }
 
-  async function lade() {
+  async function lade(darf = darfSchreiben) {
+    darfSchreiben = darf
     const nr = ++letztesLaden
     let training = null
     let fertige = []
     try {
-      [training, fertige] = await Promise.all([speicher.leseLaufendes(), speicher.leseFertige()])
+      [training, fertige, einstellungen] = await Promise.all([
+        speicher.leseLaufendes(), speicher.leseFertige(), speicher.leseEinstellungen()])
     } catch {
       // Den Grund zeigt schon die Übungsliste, für alle Bereiche sichtbar. Ein Training bleibt dabei stehen.
       if (ansicht) return
     }
     if (nr !== letztesLaden) return
     ansicht?.schliesse()
-    ansicht = training && zeigeTraining({ behaelter, training, fertige, findeUebung, oeffneWahl })
+    ansicht = training && zeigeTraining({ behaelter, training, fertige, findeUebung, oeffneWahl, uhrPlatz, werte,
+      beiHaken: ({ uebungId, satzId }) => uhr.starte({ satzId, pauseSek: werte(uebungId).pauseSek }),
+      beiHakenZurueck: ({ satzId }) => uhr.nimmZurueck(satzId),
+      // Mit dem Satz ist auch der Haken weg, der die Pause gestartet hat.
+      beiAenderung: (satzIds) => { if (!satzIds.has(uhr.laeuftFuer())) uhr.nimmZurueck(uhr.laeuftFuer()) },
+    })
+    if (training && darf) await uhr.lade((id) => training.uebungen.some((u) => u.saetze.some((s) => s.id === id && s.fertig)))
+    else uhr.leere()
     zeigeZustand()
     zeigeVerlauf(fertige.length)
     ordnen.zeige(location.hash)
+    einstellen.zeige(location.hash)
     abschluss.zeige(location.hash)
   }
 
@@ -86,6 +141,7 @@ export function trainingsansicht({ findeUebung, oeffneWahl, beiWechsel }) {
   starten.addEventListener('click', async () => {
     // Eben lag hier noch „Beenden und speichern“. Ein Doppeltipp startet kein neues Training.
     if (performance.now() - beendetUm < SPERRE_MS) return
+    ton.bereite() // noch im Tipp, sonst gibt der Browser den Ton nicht frei
     starten.disabled = true
     startfehler.textContent = ''
     starthinweis.textContent = ''
@@ -123,14 +179,15 @@ export function trainingsansicht({ findeUebung, oeffneWahl, beiWechsel }) {
       zeigeZustand()
       ansicht.auffrischen()
       ordnen.zeige(location.hash)
+      einstellen.zeige(location.hash)
       abschluss.zeige(location.hash)
     },
   }
 }
 
 function zeigeTraining({
-  behaelter, training, fertige, findeUebung, oeffneWahl,
-  beiHaken = () => {}, beiHakenZurueck = () => {}, jetzt = Date.now, // Anschluss für Paket 9
+  behaelter, training, fertige, findeUebung, oeffneWahl, uhrPlatz, werte,
+  beiHaken, beiHakenZurueck, beiAenderung, jetzt = Date.now,
 }) {
   let a = 0 // gewählte Übung
   let b = 0 // gewählter Satz
@@ -155,7 +212,7 @@ function zeigeTraining({
   const geraet = bau('p')
   const wahl = bau('div', { className: 'wahl' }, vor, bau('div', {}, name, geraet), nach)
   const kacheln = bau('div', { className: 'kacheln' })
-  const artTaste = bau('button', { type: 'button', className: 'art' }, bau('b'), bau('span'))
+  const artTaste = bau('button', { type: 'button', className: 'art' })
   const zeilen = Object.fromEntries(Object.keys(FELDER).map((feld) => [feld, baueZeile(feld)]))
   const ohneTaste = bau('button', { type: 'button', className: 'ohne', textContent: 'Ohne Zusatzgewicht' })
   const zahlen = bau('div', { className: 'zahlen' }, zeilen.kg.zeile, ohneTaste, zeilen.wdh.zeile, zeilen.sek.zeile)
@@ -164,7 +221,8 @@ function zeigeTraining({
   const status = bau('p', { className: 'status' })
   status.setAttribute('role', 'status')
   const leer = bau('p', { className: 'leer', textContent: 'Noch keine Übung. Füg deine erste hinzu.' })
-  const satzTeil = bau('div', { className: 'satzteil' }, wahl, kacheln, artTaste, zahlen, alt)
+  const pausenwahl = bau('a', { className: 'pausenwahl', href: '#einstellen' }, bau('span'), bau('span', { textContent: 'Ändern' }))
+  const satzTeil = bau('div', { className: 'satzteil' }, wahl, kacheln, bau('div', { className: 'vorher' }, alt, artTaste), zahlen, uhrPlatz, pausenwahl)
   const lauf = bau('div', { className: 'lauf' }, stoerung,
     bau('div', { className: 'kopf' }, hinzu, ordnen, beenden), leer, satzTeil, status, haupt)
   behaelter.replaceChildren(lauf)
@@ -199,6 +257,7 @@ function zeigeTraining({
   const pflichtVon = (id) => PFLICHT_JE_ART[uebungZu(id).art]
   const vorschlagFuer = (feld, i = a, j = b) => vorschlag(training.uebungen[i].saetze, j, feld, letztes(training.uebungen[i].uebungId))
   const neuerSatz = (art) => ({ id: neueId('satz-'), art, kg: null, wdh: null, sek: null, fertig: false, fertigUm: null })
+  const hatGewicht = (id) => felderVon(id).includes('kg')
   const ersterOffener = (stelle) => Math.max(0, training.uebungen[stelle].saetze.findIndex((s) => !s.fertig))
 
   // Was ein Haken eintragen würde: getippte Werte, sonst der graue Vorschlag. Dazu die Felder, die dafür fehlen.
@@ -295,7 +354,7 @@ function zeigeTraining({
       return zeichne()
     }
     const { von, lese } = FELDER[feld]
-    const schritt = feld === 'kg' && istKurzhantel(uebungZu(eintrag().uebungId)) ? 2 : FELDER[feld].schritt
+    const schritt = feld === 'kg' ? werte(eintrag().uebungId).schrittKg : FELDER[feld].schritt
     const basis = satz[feld] ?? vorschlagFuer(feld)
     if (basis === null && richtung < 0) return
     const neu = Math.max(von, Math.round(((basis ?? 0) + richtung * schritt) * 100) / 100)
@@ -320,7 +379,7 @@ function zeigeTraining({
 
   function hake() {
     if (performance.now() < gesperrtBis) return
-    const { uebungId, pauseSek } = eintrag()
+    const { uebungId } = eintrag()
     const satz = satzJetzt()
     gemerkt = null
     if (satz.fertig) {
@@ -337,7 +396,7 @@ function zeigeTraining({
       }
       Object.assign(satz, werte, { fertig: true, fertigUm: jetzt() })
       sichere()
-      beiHaken({ uebungId, satzId: satz.id, pauseSek })
+      beiHaken({ uebungId, satzId: satz.id })
       const ziel = naechsterOffener()
       if (ziel) gehe(ziel.i, ziel.j)
       else zeichne()
@@ -365,7 +424,7 @@ function zeigeTraining({
     }
     const arten = letztes(uebungId).aufwaermen.map(() => 'aufwaermen')
     while (arten.length < anzahlSaetze(fertige, uebungId)) arten.push('normal')
-    training.uebungen.push({ uebungId, pauseSek: null, notiz: '', saetze: arten.map(neuerSatz) })
+    training.uebungen.push({ uebungId, pauseSek: werte(uebungId).pauseSek, notiz: '', saetze: arten.map(neuerSatz) })
     sichere()
     gehe(training.uebungen.length - 1, 0)
   }
@@ -382,6 +441,7 @@ function zeigeTraining({
       const satz = eintrag().saetze.findIndex((s) => s.id === satzId)
       b = satz >= 0 ? satz : stelle >= 0 ? Math.min(b, eintrag().saetze.length - 1) : ersterOffener(a)
     } else b = 0
+    beiAenderung(new Set(training.uebungen.flatMap((u) => u.saetze.map((s) => s.id))))
     zeichne()
     return sichere()
   }
@@ -474,8 +534,9 @@ function zeigeTraining({
     vor.disabled = a === 0
     nach.disabled = a === training.uebungen.length - 1
     zeichneKacheln(saetze, uebung.art)
-    artTaste.firstChild.textContent = benannt
-    artTaste.lastChild.textContent = satz.art === 'aufwaermen' ? 'Wieder normal' : 'Zum Aufwärmsatz machen'
+    artTaste.textContent = satz.art === 'aufwaermen' ? 'Wieder normal' : 'Als Aufwärmsatz'
+    const { pauseSek, schrittKg } = werte(uebungId)
+    pausenwahl.firstChild.textContent = [pauseSek ? `Pause ${alsUhr(pauseSek)}` : 'Keine Pause', hatGewicht(uebungId) && `Schritt ${zahlText(schrittKg)} kg`].filter(Boolean).join(', ')
     for (const feld of Object.keys(FELDER)) zeichneZeile(feld, uebung, satz)
     ohneTaste.hidden = uebung.art !== 'koerpergewicht'
     ohneTaste.disabled = !ohneTaste.hidden && !(satz.kg ?? vorschlagFuer('kg')) && !ungueltig.has(schluessel(satz, 'kg'))
@@ -512,6 +573,12 @@ function zeigeTraining({
     training,
     eingetippte,
     ersetze,
+    zeichne,
+    hatGewicht,
+    melde(fehler) {
+      stoerung.textContent = `Pause nicht gespeichert. ${fehler.message}`
+      stoerung.hidden = false
+    },
     gewaehlteUebung: () => eintrag()?.uebungId,
     artVon: (id) => uebungZu(id).art,
     nimmUebungAuf,

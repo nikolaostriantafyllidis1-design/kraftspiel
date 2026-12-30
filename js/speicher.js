@@ -7,7 +7,7 @@
 
 const ABLAGEN = ['uebungen', 'trainings', 'plaene', 'einstellungen']
 
-export const VORGABEN = { standardpauseSek: 90, ton: true, letzteSicherung: null, laufendePause: null }
+export const VORGABEN = { standardpauseSek: 90, ton: true, letzteSicherung: null, laufendePause: null, jeUebung: {} }
 
 // Schritt 0 führt von nichts zu Fassung 1, Schritt 1 von Fassung 1 zu 2 und so weiter.
 // Neue Schritte nur hinten anhängen, alte nie ändern. Ein Schritt wandelt Daten um und löscht keine.

@@ -21,6 +21,7 @@
 <body>
 <div id="meldung"></div>
 <div id="fenster" role="status"></div>
+<a id="pausenhinweis" href="#training"></a>
 <p id="speicherfehler" role="alert"></p>
 <main>
   <section id="training" aria-labelledby="titel-training">
@@ -50,6 +51,25 @@
     <h2>Übungen</h2>
     <ul class="ordnung" id="ordnen-uebungen"></ul>
     <div id="ordnen-hinweis" role="status"></div>
+  </section>
+  <section id="einstellen" data-reiter="training" aria-labelledby="titel-einstellen" hidden>
+    <a class="zurueck" href="#training">‹ Training</a>
+    <h1 id="titel-einstellen">Pause und Schritt</h1>
+    <p>Gilt für <b id="einstellen-uebung"></b>, auch beim nächsten Training.</p>
+    <div class="stellen" role="group" aria-labelledby="pause-name">
+      <span id="pause-name">Pause nach jedem Satz</span>
+      <button id="pause-weniger" type="button" aria-label="15 Sekunden weniger">−</button>
+      <b id="pause-wert" role="status"></b>
+      <button id="pause-mehr" type="button" aria-label="15 Sekunden mehr">+</button>
+    </div>
+    <div class="stellen" id="schritt-zeile" role="group" aria-labelledby="schritt-name">
+      <span id="schritt-name">Gewicht ändern um</span>
+      <button id="schritt-weniger" type="button" aria-label="Kleinerer Schritt">−</button>
+      <b id="schritt-wert" role="status"></b>
+      <button id="schritt-mehr" type="button" aria-label="Größerer Schritt">+</button>
+    </div>
+    <label class="schalter"><input id="pausenton" type="checkbox"><span>Ton am Ende der Pause, bei allen Übungen</span></label>
+    <p id="einstellen-fehler" role="alert"></p>
   </section>
   <section id="beenden" data-reiter="training" aria-labelledby="titel-beenden" hidden>
     <a class="zurueck" href="#training">‹ Weiter trainieren</a>

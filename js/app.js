@@ -46,7 +46,7 @@ function zeigeBereich() {
 let geladen = false
 let darfSchreiben = false
 function nurImTraining() {
-  const gebraucht = uebungen.waehltAus() || ['#ordnen', '#beenden', '#verwerfen'].includes(location.hash)
+  const gebraucht = uebungen.waehltAus() || ['#ordnen', '#einstellen', '#beenden', '#verwerfen'].includes(location.hash)
   if (gebraucht && !(darfSchreiben && training.laeuft())) location.replace('#training')
 }
 addEventListener('hashchange', () => {
@@ -73,7 +73,7 @@ async function ladeAlles(darf) {
   darfSchreiben = darf
   for (const teil of document.querySelectorAll('#kein-training, #vergessen, #laufendes')) teil.inert = !darfSchreiben
   await uebungen.lade() // zuerst, das Training braucht die Namen eigener Übungen
-  await training.lade()
+  await training.lade(darf)
   geladen = true
   nurImTraining()
 }
