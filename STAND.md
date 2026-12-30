@@ -1,20 +1,19 @@
 # Stand: Kraftspiel (Ordner Fitness-App)
 
 ## Stand (30.12.2026)
-Pakete 1, 2, 4, 5 und 6 sind fertig: Rechenregeln (4), Speicher mit einem laufenden Training und einem schreibenden Fenster (5), 84 Übungen mit Suche und eigenen Übungen unter „Mehr“ (6). Online steht nur Paket 2, der Rest ist lokal committet. Sätze eintragen kann man noch nicht.
+Pakete 1 bis 7 sind fertig. Neu in 7: Training starten, Übungen hinzufügen, Sätze eintragen und abhaken, letztes Mal, Aufwärmsatz, „Ohne Zusatzgewicht“. Online stehen nur Paket 2 und der Gerätetest, der Rest ist lokal committet.
 
-Geprüft nur in Edge am Laptop. Nicht geprüft: echtes Handy, Installation, Ton, Bildschirm an.
+Gerätetest (Halt 2) am Samsung bestanden, alle neun Punkte. Pakete 4 bis 7 sind nur in Edge am Laptop geprüft, offen am Handy: Tippen bei offener Tastatur.
 
 ## Nächster Schritt
-Halt 2: Gerätetest durch den Nutzer am Handy, Anleitung in `../Fitness-App-Vorarbeit/27/geraetetest.md`. Die Adresse steht im Git-Remote und nicht in Dateien, weil sie seinen Namen enthält. Paket 7 wartet laut Plan auf das Ergebnis.
+Paket 8: Training beenden, Entwurf in `../Fitness-App-Vorarbeit/22`. Vorher nicht hochladen, ein Training lässt sich noch nicht beenden. Danach das neue Beenden mit `training.lade()`, `uebungen.lade()` und `meldung.auffrischen()` verbinden.
 
-Alle 18 Entscheidungen (`../Fitness-App-Vorarbeit/26/entscheidungen.md`) stehen im Plan. 5A, 13A, 14A, 15A und 16A sind gebaut, der Rest kommt mit Paket 7 bis 11.
-
-Entwürfe: Paket 7 bis 10 in `21` bis `24`, Paket 11 siehe `ZUSAMMENFASSUNG.md`.
+Nächster Halt nach Paket 12. Entscheidungen stehen im Plan. Entwürfe: Paket 8 bis 10 in `22` bis `24`, Paket 11 siehe `ZUSAMMENFASSUNG.md`. Anschluss für die Pausenuhr: `beiHaken` und `beiHakenZurueck` in `js/ansichten/training.js`.
 
 ## Feste Regeln
 Stehen in `CLAUDE.md` und im Plan. Selbst gefüllte Lücken:
 - „W“ steht für Aufwärmsatz
+- „+ Satz“ ergänzt einen Satz, stand nicht im Plan
 - Der Vorschlag „Satz darüber“ gilt nur bei gleicher Satzart
 - Wird ein Feld im abgehakten Satz geleert und gleich neu gefüllt, kommt der Haken zurück
 - Eine halbe Sekunde nach einem Haken zählt kein zweiter, gerechnet ab dem Ende der Arbeit
@@ -23,9 +22,7 @@ Stehen in `CLAUDE.md` und im Plan. Selbst gefüllte Lücken:
 - Keine `id` ins Manifest, sie zeigte sonst auf die ganze Adresse
 
 ## Fehler aus Muster B, die nicht in die App dürfen
-- Doppeltipp auf eine Satz-Kachel macht den Satz still zum Aufwärmsatz
-- Plus und Minus rechnen mit ungültiger Eingabe weiter
-- Haken-Taste liegt bei offener Tastatur außerhalb
+Vermieden und geprüft: stiller Aufwärmsatz durch Doppeltipp, Rechnen mit ungültiger Eingabe. Am Handy zu prüfen: Haken-Taste bei offener Tastatur.
 
 Das Muster liegt in Git: `git show c641599:muster/b-ein-satz.html`
 
@@ -38,7 +35,7 @@ Das Muster liegt in Git: `git show c641599:muster/b-ein-satz.html`
 - 29.12.2026: Regel 5 in der Fassung „Gleich“
 - 29.12.2026: Name „Kraftspiel“
 - 29.12.2026: Bei GitHub Pages bleiben, auch mit dem Benutzernamen in der Adresse. Für Suchmaschinen gesperrt, gedacht nur für Leute mit der Adresse
-- 30.12.2026: Alle 18 Empfehlungen übernommen: 1A 2A 3A 4A 5A 6A 7A 8A 9B 10A 11A 12A 13A 14A 15A 16A 17A 18B
+- 30.12.2026: Alle 18 Empfehlungen übernommen
 
 ## Verworfen
 - Richtung A „Fahrplan“ und C „Tastenfeld“
@@ -47,4 +44,4 @@ Das Muster liegt in Git: `git show c641599:muster/b-ein-satz.html`
 Siehe `CLAUDE.md`. Speicher in Edge: `../Heller/node/node.exe test/speicher.mjs`
 
 ## Braucht andere
-- Nutzer: Gerätetest am Samsung-Handy
+Niemand.

@@ -1,4 +1,5 @@
-// Übungen suchen, nach Muskel filtern, eigene anlegen, umbenennen und ausblenden
+// Übungen suchen, nach Muskel filtern, eigene anlegen, umbenennen und ausblenden.
+// Dieselbe Liste dient unter „Mehr“ zum Ansehen und im Training zum Auswählen.
 import { speicher } from '../speicher.js'
 import { suche } from '../suche.js'
 import { ARTEN, GERAETE, MUSKELN, UEBUNGEN } from '../uebungen.js'
@@ -10,7 +11,7 @@ function fuelle(auswahl, werte) {
   for (const [wert, text] of Object.entries(werte)) auswahl.add(new Option(text, wert))
 }
 
-export function uebungswahl() {
+export function uebungswahl({ beiWahl }) {
   const text = feld('suchtext')
   const muskel = feld('suchmuskel')
   const zahl = feld('trefferzahl')
@@ -20,6 +21,7 @@ export function uebungswahl() {
   const namensfehler = feld('name-fehler')
   const speicherfehler = feld('speicherfehler')
   const hinweis = feld('ausgeblendet')
+  let auswahl = false // Tippen wählt die Übung fürs Training
   let eigene = []
   let zuletzt = []
   let gewaehlt = null // die eigene Übung, die gerade geändert wird
@@ -34,8 +36,15 @@ export function uebungswahl() {
     const teile = [MUSKELN[uebung.muskel], GERAETE[uebung.geraet]]
     if (uebung.geraet === 'kurzhantel' && uebung.art === 'gewicht') teile.push('Gewicht einer Hantel')
     const li = document.createElement('li')
-    if (eigene.includes(uebung)) {
-      teile.push('Eigene')
+    if (eigene.includes(uebung)) teile.push('Eigene')
+    if (auswahl) {
+      const taste = document.createElement('button')
+      taste.type = 'button'
+      taste.dataset.id = uebung.id
+      taste.append(name, angaben)
+      taste.addEventListener('click', () => beiWahl(uebung.id))
+      li.append(taste)
+    } else if (eigene.includes(uebung)) {
       // Nur eigene lassen sich ändern, darum sind nur sie antippbar.
       const link = document.createElement('a')
       link.href = '#uebung-name'
@@ -61,6 +70,23 @@ export function uebungswahl() {
     const treffer = finde()
     zahl.textContent = treffer.length === 0 ? nichtsGefunden() : treffer.length === 1 ? '1 Übung' : `${treffer.length} Übungen`
     feld('treffer').replaceChildren(...treffer.map(zeile))
+  }
+
+  // Die Adresse entscheidet, wofür die Liste da ist. So stimmt es auch nach dem Neuladen.
+  function stelleEin(adresse) {
+    const jetzt = adresse === '#uebung-dazu' || (auswahl && adresse === '#uebung-neu')
+    if (jetzt === auswahl) return
+    auswahl = jetzt
+    text.value = ''
+    muskel.value = ''
+    hinweis.textContent = ''
+    for (const id of ['uebungen', 'uebung-neu']) feld(id).dataset.reiter = auswahl ? 'training' : 'mehr'
+    feld('titel-uebungen').textContent = auswahl ? 'Übung hinzufügen' : 'Übungen'
+    const raus = document.querySelector('#uebungen .zurueck')
+    raus.href = auswahl ? '#training' : '#mehr'
+    raus.textContent = auswahl ? '‹ Training' : '‹ Mehr'
+    document.querySelector('#uebung-neu .zurueck').href = auswahl ? '#uebung-dazu' : '#uebungen'
+    zeige()
   }
 
   // Auch nach dem Übernehmen von einem anderen Fenster aufrufen, dort kann etwas dazugekommen sein.
@@ -160,9 +186,11 @@ export function uebungswahl() {
       // Ausgeblendet und sonst gleich: wieder zeigen, damit der alte Verlauf dazugehört.
       const alte = eigene.find((u) => u.archiviert && gleich(u.name, sauber) && u.muskel === haupt && u.geraet === geraet && u.art === art)
       if (alte) await setzeArchiviert(alte, false)
-      else eigene.push(await speicher.legeUebungAn({ name: sauber, muskel: haupt, geraet, art }))
+      const neue = alte ?? await speicher.legeUebungAn({ name: sauber, muskel: haupt, geraet, art })
+      if (!alte) eigene.push(neue)
       hinweis.textContent = alte ? `„${alte.name}“ war ausgeblendet und ist wieder da.` : ''
       formular.reset()
+      if (auswahl) return beiWahl(neue.id)
       text.value = sauber
       muskel.value = ''
       zeige()
@@ -191,5 +219,5 @@ export function uebungswahl() {
     if (finde().length === 0) formular.name.value = text.value.trim()
   })
   zeige()
-  return { lade }
+  return { lade, stelleEin, waehltAus: () => auswahl, finde: (id) => [...UEBUNGEN, ...eigene].find((u) => u.id === id) }
 }

@@ -13,16 +13,21 @@ main { flex: 1; display: flex; flex-direction: column; padding: 20px 16px 16px }
 section { flex: 1; display: flex; flex-direction: column }
 h1:focus { outline: none }
 h1 { font-size: 34px; font-weight: 600; line-height: 1.15; letter-spacing: -.02em; margin-bottom: 12px }
-section > p { color: var(--leise); font-size: 19px; text-wrap: pretty }
+.ruhe, #laufendes:not(:empty) { flex: 1; display: flex; flex-direction: column; min-width: 0 }
+.nur-vorlesen { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%) }
+section > p, .ruhe > p { color: var(--leise); font-size: 19px; text-wrap: pretty }
 
 /* Die wichtigste Taste liegt unten, in Reichweite des Daumens */
 .haupt { margin-top: auto; min-height: 80px; padding: 12px 16px; border-radius: 14px; background: var(--taste); color: var(--aufTaste); font-weight: 600; font-size: 21px; line-height: 1.25; display: grid; place-content: center; text-align: center }
 
 .liste { list-style: none; padding: 0; border-top: 1px solid var(--rand) }
 .liste li { border-bottom: 1px solid var(--rand) }
-.liste a, .liste li:not(:has(a)) { display: grid; gap: 2px; padding: 16px 0 }
-.liste a { grid-template-columns: 1fr auto; column-gap: 16px }
-.liste a::after { content: "›" / ""; grid-area: 1 / 2 / 3; align-self: center; font-size: 30px; line-height: 1; font-weight: 300 }
+.liste a, .liste button, .liste li:not(:has(a, button)) { display: grid; gap: 2px; padding: 16px 0 }
+.liste button { width: 100%; text-align: left }
+.liste a, .liste button { grid-template-columns: 1fr auto; column-gap: 16px }
+.liste button::after { content: "+" / "" }
+.liste a::after { content: "›" / "" }
+.liste a::after, .liste button::after { grid-area: 1 / 2 / 3; align-self: center; font-size: 30px; line-height: 1; font-weight: 300 }
 .liste b { font-weight: 600; font-size: 19px }
 .liste span { color: var(--leise); font-size: 16px }
 
