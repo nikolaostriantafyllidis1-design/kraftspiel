@@ -1,0 +1,50 @@
+/* Fortschritt: Überblick, Seite einer Übung, Vergleich nach dem Training. */
+#fs-fehler:empty, #fu-fehler:empty, .fs-klein:empty { display: none }
+#fs-inhalt, #fu-inhalt { min-width: 0 }
+#fortschritt h2, #fortschritt-uebung h2 { margin: 28px 0 4px; font-size: 21px; font-weight: 600; line-height: 1.25 }
+#fortschritt h3 { margin: 20px 0 8px; font-size: 17px; font-weight: 600 }
+#titel-fu { margin-bottom: 8px; overflow-wrap: anywhere }
+.fs-klein { margin-top: 4px; color: var(--leise); font-size: 15px }
+
+.wahlreihe { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px 6px; margin: 8px 0 12px }
+.wahlreihe button { min-width: 48px; min-height: 48px; padding: 0 4px; border: 2px solid var(--rand); border-radius: 24px; font-size: 16px }
+#fu-kurven { grid-template-columns: 1fr 1fr }
+.wahlreihe [aria-pressed="true"] { border-color: var(--taste); background: var(--taste); color: var(--aufTaste); font-weight: 600 }
+
+#fs-stand { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-top: 16px }
+#fs-stand div { display: flex; flex-direction: column-reverse; border-top: 3px solid var(--rand); padding-top: 8px }
+#fs-stand dd { margin: 0; font-size: 34px; font-weight: 600; line-height: 1.1; white-space: nowrap }
+#fs-stand dd span { font-size: 24px; font-weight: 400; color: var(--leise) }
+#fs-stand dt { color: var(--leise); font-size: 16px }
+#fs-anzahl { color: var(--leise) }
+
+#fs-uebungen .liste a { grid-template-columns: minmax(0, 1fr) 64px auto; column-gap: 12px; padding: 12px 0; align-items: center }
+#fs-uebungen .liste a::after { grid-area: 1 / 3 }
+#fs-uebungen b, #fs-uebungen .liste span { display: block; overflow-wrap: anywhere; line-height: 1.3 }
+#fs-uebungen b { font-size: 17px }
+#fs-uebungen .liste span { font-size: 15px }
+.mini { width: 64px; height: 28px }
+.liste .mini .linie { stroke-width: 2 }
+
+#fu-stand { font-size: 17px }
+#fu-stand b { display: block; font-size: 21px; font-weight: 600 }
+.kurve { margin-top: 8px }
+.ablesen { min-height: 50px }
+.ablesen b, .ablesen span { display: block }
+.ablesen b { font-size: 21px; font-weight: 600; line-height: 1.25 }
+.ablesen span { color: var(--leise); font-size: 15px }
+.diagramm { display: block; width: 100%; height: auto; margin-top: 4px; touch-action: pan-y; cursor: pointer; user-select: none }
+.diagramm text { fill: var(--leise); font-size: 13px; font-variant-numeric: tabular-nums }
+.gitter { stroke: var(--rand); stroke-opacity: .45 }
+.zeiger { stroke: var(--rand); stroke-width: 1.5 }
+.linie { fill: none; stroke: var(--text); stroke-width: 2; stroke-linecap: round; stroke-linejoin: round }
+.punkt { fill: var(--text); stroke: var(--grund); stroke-width: 2 }
+.marke { fill: var(--text); stroke: var(--grund); stroke-width: 2 }
+.balken { fill: var(--rand) }
+.balken.gewaehlt { fill: var(--text) }
+
+#vergleich { margin: 0 0 20px }
+#vergleich h2 { margin: 4px 0 8px; font-size: 21px }
+#vergleich li { padding: 8px 0; gap: 0 }
+#vergleich b { font-size: 17px; line-height: 1.3 }
+#vergleich strong { font-size: 16px; font-weight: 600 }

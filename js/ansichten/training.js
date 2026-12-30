@@ -17,7 +17,7 @@ const istKurzhantel = (uebung) => uebung.geraet === 'kurzhantel'
 
 // Der Reiter „Training“: ohne laufendes Training die Taste zum Starten, sonst die Sätze.
 // `oeffneWahl` zeigt die Übungsliste, die gewählte Übung kommt über `nimmUebungAuf` zurück.
-export function trainingsansicht({ findeUebung, oeffneWahl, beiWechsel }) {
+export function trainingsansicht({ findeUebung, oeffneWahl, beiWechsel, beiStart, beiGespeichert }) {
   const ruhe = document.getElementById('kein-training')
   const behaelter = document.getElementById('laufendes')
   const ueberschrift = document.getElementById('titel-training')
@@ -75,7 +75,7 @@ export function trainingsansicht({ findeUebung, oeffneWahl, beiWechsel }) {
 
   const abschluss = abschlussansicht({
     aktuelles, nenne,
-    async beiEnde(meldung) {
+    async beiEnde(meldung, gespeichert) {
       uhr.ueberspringe()
       ton.ruhe()
       ansicht?.schliesse()
@@ -83,6 +83,7 @@ export function trainingsansicht({ findeUebung, oeffneWahl, beiWechsel }) {
       ordnen.vergiss()
       await lade()
       starthinweis.textContent = meldung
+      if (gespeichert) await beiGespeichert(gespeichert)
       beendetUm = performance.now()
       beiWechsel()
     },
@@ -133,6 +134,7 @@ export function trainingsansicht({ findeUebung, oeffneWahl, beiWechsel }) {
     ton.bereite()
     await speicher.starteTraining(training)
     starthinweis.textContent = ''
+    beiStart()
     abschluss.vergiss()
     await lade()
     beiWechsel()

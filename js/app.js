@@ -2,6 +2,7 @@
 import { fassungMelden } from './fassung-melden.js'
 import { speicher } from './speicher.js'
 import { zeigeDauer, zeigeOffline } from './ansichten/mehr.js'
+import { fortschrittsansicht } from './ansichten/fortschritt.js'
 import { sicherungsansicht } from './ansichten/sicherung.js'
 import { trainingsansicht } from './ansichten/training.js'
 import { uebungswahl } from './ansichten/uebungswahl.js'
@@ -20,7 +21,10 @@ const uebungen = uebungswahl({
     location.replace(ziel.zurueckZu?.() ?? '#training')
   },
 })
+const fortschritt = fortschrittsansicht({ findeUebung: uebungen.finde })
 const training = trainingsansicht({
+  beiStart: fortschritt.vergissVergleich,
+  beiGespeichert: fortschritt.zeigeVergleich,
   findeUebung: uebungen.finde,
   oeffneWahl() { location.hash = '#uebung-dazu' },
   // Nach dem Beenden stehen die Übungen in der Liste vorn.
@@ -61,6 +65,7 @@ function zeigeBereich() {
     nurImTraining()
     verlauf.zeige(location.hash)
     workouts.zeige(location.hash)
+    fortschritt.zeige(location.hash)
     sicherung.zeige(location.hash)
   }
 }
@@ -110,6 +115,7 @@ async function ladeAlles(darf) {
   nurImTraining()
   verlauf.zeige(location.hash)
   workouts.zeige(location.hash)
+  fortschritt.zeige(location.hash)
   await sicherung.lade()
 }
 const hinweis = document.createElement('span')

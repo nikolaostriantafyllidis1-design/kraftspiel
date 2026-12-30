@@ -98,17 +98,17 @@ export function abschlussansicht({ aktuelles, nenne, beiEnde }) {
     await schliesseAb(speichern, fehler, () => speicher.beendeTraining(ergebnis.training), () => {
       const a = abschluss(ergebnis.training, ergebnis.training.ende)
       return `Gespeichert: ${a.name}, ${saetzeText(a.fertige)} in ${dauerText(a.dauerMs)}`
-    })
+    }, ergebnis.training)
   }
 
   // Klappt das Speichern nicht, bleibt das Training, wie es ist.
-  async function schliesseAb(taste, wohin, tun, meldung) {
+  async function schliesseAb(taste, wohin, tun, meldung, gespeichert = null) {
     taste.disabled = true
     wohin.textContent = ''
     try {
       await tun()
       vergiss()
-      await beiEnde(meldung())
+      await beiEnde(meldung(), gespeichert)
       location.replace('#training')
     } catch (grund) {
       wohin.textContent = grund.message

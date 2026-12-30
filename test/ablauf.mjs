@@ -308,7 +308,7 @@ try {
     const flaechen = [...document.querySelectorAll('a, button, input, select, textarea')].map((x) => x.getBoundingClientRect()).filter((r) => r.width);
     return { quer: document.documentElement.scrollWidth - innerWidth, tipp: Math.min(...flaechen.flatMap((r) => [r.width, r.height])) };
   });
-  await schritt('Drei Reiter: Wechsel, Zurück, Neuladen, je nur ein Bereich', async () => {
+  await schritt('Vier Reiter: Wechsel, Zurück, Neuladen, je nur ein Bereich', async () => {
     const s = await oeffne();
     const sichtbar = async () => {
       // Der Wechsel folgt kurz nach dem Tipp. Erst messen, wenn Adresse und Bereich zusammenpassen.
@@ -317,6 +317,10 @@ try {
     };
     assert.equal(await sichtbar(), 'training|Training');
     await s.click('nav >> text=Verlauf');
+    assert.equal(await sichtbar(), 'verlauf|Verlauf');
+    await s.click('nav >> text=Fortschritt');
+    assert.equal(await sichtbar(), 'fortschritt|Fortschritt');
+    await s.goBack();
     assert.equal(await sichtbar(), 'verlauf|Verlauf');
     await s.click('nav >> text=Mehr');
     assert.equal(await sichtbar(), 'mehr|Mehr');
@@ -331,7 +335,7 @@ try {
     const s = await oeffne();
     for (const [breite, hoehe] of [[320, 568], [375, 667], [390, 844], [430, 932], [1280, 800]]) {
       await s.setViewportSize({ width: breite, height: hoehe });
-      for (const ziel of ['#training', '#verlauf', '#mehr', '#uebungen', '#uebung-neu', '#uebung-name', '#uebung/ueberkopf-trizepsdruecken-kurzhantel', 'testseite.html']) {
+      for (const ziel of ['#training', '#verlauf', '#fortschritt', '#mehr', '#uebungen', '#uebung-neu', '#uebung-name', '#uebung/ueberkopf-trizepsdruecken-kurzhantel', 'testseite.html']) {
         await s.goto(`http://127.0.0.1:${port}${UNTERORDNER}${ziel}`);
         if (ziel.endsWith('html')) await s.waitForSelector('html[data-bereit]');
         const m = await masse(s);
@@ -1193,6 +1197,138 @@ try {
     await nimm(BANK);
     await kachel(1).click();
     assert.equal(await seite.textContent('.lauf .alt'), 'Letztes Mal 82,5 × 8');
+  });
+
+  // --- Fortschritt ------------------------------------------------------------------
+  // Wie legeAb, aber von heute aus gezählt, denn der Fortschritt rechnet mit dem heutigen Tag.
+  const legeVorTagen = (liste) => legeAb(liste.map(([name, tage, uebungen]) => [name, tage - Math.round((Date.now() - new Date(2026, 5, 20, 18, 0).getTime()) / 86400000) + 1, uebungen]));
+  const druck = (...saetze) => [BANK, saetze.map(([kg, wdh]) => ['normal', kg, wdh])];
+  const pillen = (id) => seite.locator(`#${id} button`).allTextContents();
+
+  await schritt('Fortschritt: Überblick, Zeiträume, Kurve und Bestwerte stimmen mit dem Verlauf überein', async () => {
+    await raeumeAuf();
+    await seite.click('nav >> text=Fortschritt');
+    await seite.waitForSelector('#fs-leer:not([hidden])');
+    await legeVorTagen([
+      ['Alt', 200, [druck([60, 8])]],
+      ['A', 40, [druck([75, 10], [75, 9]), ['klimmzuege-obergriff', [['normal', null, 8]]], ['unterarmstuetz', [['normal', null, null, 60]]]]],
+      ['B', 20, [druck([77.5, 10]), ['klimmzuege-obergriff', [['normal', null, 8]]]]],
+      ['C <i>', 3, [[BANK, [['aufwaermen', 140, 1], ['normal', 80, 10], ['normal', 80, 8]]], ['unterarmstuetz', [['normal', null, null, 45]]], ['butterfly-maschine', [['normal', 40, 12]]]]]]);
+    await seite.click('nav >> text=Verlauf');
+    await seite.click('nav >> text=Fortschritt');
+    await seite.waitForSelector('#fs-inhalt:not([hidden])');
+    assert.deepEqual(await pillen('fs-zeitraum'), ['1 Monat', '3 Monate', '6 Monate', '1 Jahr']);
+    assert.equal(await seite.textContent('#fs-zeitraum [aria-pressed="true"]'), '3 Monate');
+    assert.deepEqual((await seite.locator('#fs-stand dd').allTextContents()).map((x) => x.trim()), ['1 ↗', '1 →', '1 ↘']);
+    assert.match(await seite.textContent('#fs-anzahl'), /^3 Trainings, im Schnitt 0,2 pro Woche$/);
+    assert.deepEqual(await seite.locator('#fs-uebungen h3').allTextContents(), ['Stärker', 'Gleich', 'Schwächer', 'Noch zu wenig Daten']);
+    assert.match(await seite.locator('#fs-uebungen a').first().textContent(), /^Bankdrücken80 kg × 10, vorher 75 × 10$/);
+    await bild('f1-ueberblick');
+    if (BILDER) await seite.screenshot({ path: join(BILDER, 'f1-ganz.png'), fullPage: true });
+    // Die Balken zählen so viel wie der Verlauf.
+    const summe = async () => {
+      const [zahl, letzte] = [seite.locator('#fs-balken .diagramm'), []];
+      await zahl.focus(); await seite.keyboard.press('Home');
+      for (let i = 0; i < Number(await zahl.getAttribute('aria-valuemax')); i++) { letzte.push(parseFloat((await seite.textContent('#fs-balken .ablesen b')).replace('.', ''))); await seite.keyboard.press('ArrowRight'); }
+      return letzte.reduce((a, b) => a + b, 0);
+    };
+    assert.equal(await summe(), 3);
+    await seite.click('#fs-mass >> text=Sätze');
+    assert.equal(await summe(), 10);
+    await seite.click('#fs-mass >> text=Gewicht');
+    assert.equal(await summe(), 750 + 675 + 775 + 800 + 640 + 480);
+    await seite.click('#fs-zeitraum >> text=1 Jahr');
+    assert.match(await seite.textContent('#fs-anzahl'), /^4 Trainings/);
+    assert.match(await seite.locator('#fs-uebungen a').first().textContent(), /vorher 75 × 10|vorher 60 × 8/);
+
+    await seite.locator('#fs-uebungen a').first().click();
+    await seite.waitForSelector('#fu-inhalt:not([hidden]) .diagramm');
+    assert.equal(await seite.textContent('nav [aria-current]'), 'Fortschritt');
+    assert.equal(await seite.textContent('#fu-zeitraum [aria-pressed="true"]'), '1 Jahr'); // die Wahl gilt weiter
+    assert.equal(await seite.textContent('#fu-kurve .ablesen b'), 'etwa 107 kg');
+    assert.deepEqual(await seite.locator('#fu-bestwerte b').allTextContents(), ['80 kg × 10', 'etwa 107 kg, aus 80 × 10']);
+    assert.equal(await seite.locator('#fu-letzte li').count(), 4);
+    assert.equal(await seite.locator('#fu-letzte b').first().textContent(), '80 × 10, 80 × 8');
+    await bild('f2-uebung');
+    if (BILDER) await seite.screenshot({ path: join(BILDER, 'f2-ganz.png'), fullPage: true });
+    await seite.click('#fu-kurven >> text=Gewicht');
+    // Antippen am linken Rand zeigt das älteste Training.
+    const kasten = await seite.locator('#fu-kurve .diagramm').boundingBox();
+    await seite.mouse.click(kasten.x + 50, kasten.y + 80);
+    assert.equal(await seite.textContent('#fu-kurve .ablesen b'), '60 kg × 8');
+    await seite.click('#fu-zeitraum >> text=1 Monat');
+    assert.equal(await seite.textContent('#fu-kurve .ablesen b'), '80 kg × 10');
+    // Eine Korrektur im Verlauf ändert auch den Fortschritt.
+    await seite.locator('#fu-letzte a').first().click();
+    await seite.waitForSelector('#verlauf-training:not([hidden]) .vt-satz input');
+    await eingabe('Satz 1, Gewicht').fill('85');
+    await seite.waitForTimeout(200);
+    await seite.goBack();
+    await wartetBis(async () => (await seite.locator('#fu-bestwerte b').first().textContent()) === '85 kg × 10');
+    await seite.reload();
+    await seite.waitForSelector('#fu-inhalt:not([hidden])');
+    await seite.goto(`http://127.0.0.1:${port}${UNTERORDNER}#fortschritt-uebung/klimmzuege-obergriff`);
+    await wartetBis(async () => (await seite.textContent('#titel-fu')) === 'Klimmzüge');
+    assert.equal(await seite.isVisible('#fu-kurven'), false);
+    for (const falsch of ['gibt-es-nicht', '%E0%A4%A']) {
+      await seite.goto(`http://127.0.0.1:${port}${UNTERORDNER}#fortschritt-uebung/${falsch}`);
+      await seite.waitForSelector('#fu-leer:not([hidden])');
+    }
+  });
+
+  await schritt('Fortschritt: Nach dem Training steht der Vergleich da, bis es weitergeht', async () => {
+    await raeumeAuf();
+    await legeVorTagen([['A', 7, [druck([80, 8], [80, 8]), ['unterarmstuetz', [['normal', null, null, 45]]]]]]);
+    await seite.reload();
+    await seite.waitForSelector('#kein-training:not([hidden])');
+    await beginne();
+    await nimm(BANK); await trage('80', '9'); await hake();
+    await nimm('unterarmstuetz'); await hake();
+    await nimm('butterfly-maschine'); await trage('40', '12'); await hake();
+    await beende();
+    assert.deepEqual(await seite.locator('#vergleich-liste li').allTextContents(), [
+      'BankdrückenBesser: 80 kg × 9 statt 80 × 8Neuer Bestwert', 'UnterarmstützGleich: 45 s', 'ButterflyZum ersten Mal: 40 kg × 12']);
+    await bild('f3-vergleich');
+    await beginne();
+    await zumBeenden();
+    await seite.click('#beenden >> text=Training verwerfen'); await istDa('verwerfen'); await seite.waitForTimeout(550);
+    await seite.click('#verwerfen-ja');
+    await seite.waitForSelector('#kein-training:not([hidden])');
+    assert.equal(await seite.isVisible('#vergleich'), false);
+  });
+
+  await schritt('Fortschritt bei 320 bis 430 px mit fünf Jahren: kein Querlauf, Tippflächen ab 48 px, schnell da', async () => {
+    await raeumeAuf();
+    await seite.evaluate(async ([bank, lang]) => {
+      const { speicher } = await import(new URL('js/speicher.js', document.baseURI));
+      const trainings = [];
+      for (let i = 0; i < 500; i++) {
+        const start = Date.now() - (i * 3.6 + 1) * 86400000;
+        const satz = (n, kg, wdh) => ({ id: `s${i}-${n}`, art: 'normal', kg, wdh, sek: null, fertig: true, fertigUm: start });
+        trainings.push({ id: `t${i}`, name: 'Lang', planId: null, start, ende: start + 3600000, status: 'fertig', notiz: '', uebungen: [bank, lang].map((uebungId, u) => ({ uebungId, pauseSek: null, notiz: '',
+          saetze: [0, 1, 2].map((n) => satz(`${u}-${n}`, 120 - Math.round(i / 10) - (i % 3) * 2.5, 6 + (i % 4))) })) });
+      }
+      await speicher.ersetzeAlles({ ...(await speicher.leseAlles()), trainings });
+    }, [BANK, 'ueberkopf-trizepsdruecken-kurzhantel']);
+    const fehler = [];
+    for (const [breite, hoehe] of [[320, 568], [375, 667], [430, 932]]) {
+      await seite.setViewportSize({ width: breite, height: hoehe });
+      for (const ziel of ['#fortschritt', `#fortschritt-uebung/${BANK}`]) {
+        await seite.goto(`http://127.0.0.1:${port}${UNTERORDNER}#mehr`);
+        const beginn = Date.now();
+        await seite.goto(`http://127.0.0.1:${port}${UNTERORDNER}${ziel}`);
+        await seite.locator('section:not([hidden]) .diagramm').waitFor();
+        if (Date.now() - beginn > 2000) fehler.push(`${breite} ${ziel}: ${Date.now() - beginn} ms`);
+        await seite.locator('section:not([hidden]) .wahlreihe').first().getByText('5 Jahre').click();
+        const m = await masse(seite);
+        if (m.quer > 0 || m.tipp < 48) fehler.push(`${breite} ${ziel}: ${JSON.stringify(m)}`);
+        if (BILDER) await seite.screenshot({ path: join(BILDER, `f4-${breite}-${ziel.includes('/') ? 'uebung' : 'ueberblick'}.png`) });
+      }
+    }
+    await seite.setViewportSize({ width: 375, height: 700 });
+    await seite.evaluate(async () => { const { speicher } = await import(new URL('js/speicher.js', document.baseURI)); await speicher.ersetzeAlles({ ...(await speicher.leseAlles()), trainings: [] }); });
+    await raeumeAuf();
+    assert.deepEqual(fehler, []);
   });
 
   await schritt('Verlauf: Satz und Übung nachtragen, Aufwärmsatz, löschen und zurückholen, letzter Satz bleibt', async () => {

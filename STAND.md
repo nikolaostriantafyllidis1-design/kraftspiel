@@ -1,12 +1,12 @@
 # Stand: Kraftspiel (Ordner Fitness-App)
 
 ## Stand (30.12.2026)
-Pakete 1 bis 11, 13, 14 und 17 sind fertig. **Online sind erst 1 bis 8.** 9 (Pausenuhr), 10 (Verlauf), 11 (Sicherung), 13 (Übungsseite), 14 (Workouts) und 17 (Im Studio: Übersicht, Tauschen, Notiz) liegen nur lokal in Git, Hochladen nur auf Ansage („Noch nicht“, 30.12.2026).
+Pakete 1 bis 11, 13, 14, 15 und 17 sind fertig. **Online sind erst 1 bis 8.** 9 (Pausenuhr), 10 (Verlauf), 11 (Sicherung), 13 (Übungsseite), 14 (Workouts), 15 (Fortschritt) und 17 (Im Studio: Übersicht, Tauschen, Notiz) liegen nur lokal in Git, Hochladen nur auf Ansage („Noch nicht“, 30.12.2026).
 
 Gerätetest (Halt 2) am Samsung bestanden. Alles ab Paket 4 ist nur in Edge am Laptop geprüft. Am Handy offen: Tippen bei offener Tastatur, Ton und Vibration, Bildschirm bleibt an, Teilen-Menü der Sicherung.
 
 ## Nächster Schritt
-Paket 15 (Fortschritt). Danach 12 (einmal echt trainieren, dafür erst hochladen, nur auf Ansage), 18 (Ziel für den nächsten Satz), 16 (Fotos und Videos, erst drei als Probe). Einzelheiten im Plan, Abschnitt 9. Urteil zu Workouts und Paket 17 steht aus.
+Paket 12 (einmal echt trainieren, dafür erst hochladen, nur auf Ansage, danach Halt). Dann 18 (Ziel für den nächsten Satz), 16 (Fotos und Videos, erst drei als Probe). Einzelheiten im Plan, Abschnitt 9. Urteil zu Workouts, Paket 17 und Fortschritt steht aus.
 
 ## Feste Regeln
 Stehen in `CLAUDE.md` und im Plan. Selbst gefüllte Lücken:
@@ -17,6 +17,7 @@ Stehen in `CLAUDE.md` und im Plan. Selbst gefüllte Lücken:
 - Speichern, Verwerfen und Starten zählen in der ersten halben Sekunde nicht (Doppeltipp)
 - Workouts: Mitgelieferte stehen nur in `js/workouts.js`, geänderte und gelöschte in `plaene`. Satzzahl kommt vom letzten Mal, sonst drei. Sicherung ist Fassung 2, Fassung 1 bleibt einspielbar
 - Notiz je Übung steht bei den Einstellungen (`jeUebung`), nicht im Training. Auf niedrigen Handys weicht „Danach“ der Notiz und beides einer Meldung
+- Fortschritt: Regeln 19 bis 23 im Plan, gerechnet wird nur in `js/fortschritt.js`. Über 40 Punkte zeigt die Kurve je Monat den besten
 - Texte in `js/anleitungen.js` und Figur in `koerper.js` sind selbst gemacht
 - Verlauf speichert beim Tippen. Der letzte Satz lässt sich nicht löschen, nur das ganze Training
 - Einspielen: Steht ein Training auf dem Handy anders als in der Datei, gilt das Handy

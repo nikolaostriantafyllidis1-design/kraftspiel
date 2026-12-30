@@ -20,6 +20,7 @@
 <link rel="stylesheet" href="css/sicherung.css">
 <link rel="stylesheet" href="css/uebung.css">
 <link rel="stylesheet" href="css/workouts.css">
+<link rel="stylesheet" href="css/fortschritt.css">
 <script type="module" src="js/app.js"></script>
 </head>
 <body>
@@ -32,6 +33,10 @@
     <h1 id="titel-training">Training</h1>
     <div class="ruhe" id="kein-training" hidden>
       <p id="start-hinweis" role="status"></p>
+      <div id="vergleich" hidden>
+        <h2>Im Vergleich zum letzten Mal</h2>
+        <ul class="liste" id="vergleich-liste"></ul>
+      </div>
       <p id="start-fehler" role="alert"></p>
       <p id="erinnerung" hidden><span id="erinnerung-text"></span> <a href="#sicherung">Jetzt sichern</a></p>
       <div id="workouts" hidden>
@@ -202,6 +207,39 @@
     <button class="neben" id="vl-ja" type="button">Ja, löschen</button>
     <a class="haupt" id="vl-nein" href="#verlauf">Behalten</a>
   </section>
+  <section id="fortschritt" aria-labelledby="titel-fortschritt" hidden>
+    <h1 id="titel-fortschritt">Fortschritt</h1>
+    <p id="fs-fehler" role="alert"></p>
+    <p id="fs-leer">Noch nichts zu sehen. Beende dein erstes Training, dann steht hier, wie es vorangeht.</p>
+    <div id="fs-inhalt" hidden>
+      <div class="wahlreihe" id="fs-zeitraum" role="group" aria-label="Zeitraum"></div>
+      <dl id="fs-stand"></dl>
+      <h2>Insgesamt</h2>
+      <p id="fs-anzahl"></p>
+      <div class="wahlreihe" id="fs-mass" role="group" aria-label="Was die Balken zeigen"></div>
+      <div id="fs-balken"></div>
+      <p class="fs-klein" id="fs-hinweis"></p>
+      <h2>Übungen</h2>
+      <div id="fs-uebungen"></div>
+    </div>
+  </section>
+  <section id="fortschritt-uebung" data-reiter="fortschritt" aria-labelledby="titel-fu" hidden>
+    <a class="zurueck" href="#fortschritt">‹ Fortschritt</a>
+    <h1 id="titel-fu">Übung</h1>
+    <p id="fu-fehler" role="alert"></p>
+    <p id="fu-leer" hidden>Zu dieser Übung gibt es noch keinen fertigen Satz.</p>
+    <div id="fu-inhalt" hidden>
+      <div class="wahlreihe" id="fu-zeitraum" role="group" aria-label="Zeitraum"></div>
+      <p id="fu-stand"></p>
+      <div class="wahlreihe" id="fu-kurven" role="group" aria-label="Was die Kurve zeigt"></div>
+      <div id="fu-kurve"></div>
+      <p class="fs-klein" id="fu-hinweis"></p>
+      <h2>Bestwerte</h2>
+      <ul class="liste" id="fu-bestwerte"></ul>
+      <h2>Letzte Trainings</h2>
+      <ul class="liste" id="fu-letzte"></ul>
+    </div>
+  </section>
   <section id="mehr" aria-labelledby="titel-mehr" hidden>
     <h1 id="titel-mehr">Mehr</h1>
     <ul class="liste">
@@ -288,6 +326,7 @@
 <nav aria-label="Bereiche">
   <a href="#training" aria-current="page">Training</a>
   <a href="#verlauf">Verlauf</a>
+  <a href="#fortschritt">Fortschritt</a>
   <a href="#mehr">Mehr</a>
 </nav>
 </body>
