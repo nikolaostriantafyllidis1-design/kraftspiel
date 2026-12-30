@@ -1,9 +1,9 @@
 # Stand: Kraftspiel (Ordner Fitness-App)
 
 ## Stand (30.12.2026)
-Pakete 1 bis 8 sind fertig. Neu in 8: Training beenden und verwerfen, Nachfrage bei vergessenem Training, Seite „Ordnen“ zum Verschieben und Löschen mit „Rückgängig“. Online stehen nur Paket 2 und der Gerätetest, der Rest ist lokal committet.
+Pakete 1 bis 8 sind fertig. Neu in 8: Training beenden und verwerfen, Nachfrage bei vergessenem Training, Seite „Ordnen“ zum Verschieben und Löschen mit „Rückgängig“. Seit 30.12.2026 ist alles online und dort geprüft.
 
-Gerätetest (Halt 2) am Samsung bestanden. Pakete 4 bis 8 sind nur in Edge am Laptop geprüft, offen am Handy: Tippen bei offener Tastatur.
+Gerätetest (Halt 2) am Samsung bestanden. Pakete 4 bis 8 sind nur in Edge am Laptop geprüft. Am Handy testet der Nutzer jetzt: Tippen bei offener Tastatur.
 
 ## Nächster Schritt
 Der Nutzer wollte nach Paket 8 aufhören, nicht von selbst weiterbauen. Danach: Paket 9, Pausenuhr, Entwurf in `../Fitness-App-Vorarbeit/23`. Anschluss: `beiHaken` und `beiHakenZurueck` in `js/ansichten/training.js`. Wird ein Satz gelöscht, soll auch seine Pause stoppen.
