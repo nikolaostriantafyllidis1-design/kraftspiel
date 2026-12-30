@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { suche } from '../js/suche.js';
+import { aehnliche, suche } from '../js/suche.js';
 
 const u = (id, name, muskel, mehr = {}) => ({
   id, name, muskel, weitereMuskeln: [], geraet: 'langhantel', art: 'gewicht',
@@ -127,4 +127,14 @@ test('Eingabe bleibt unverändert, Ergebnis enthält dieselben Objekte', () => {
   assert.deepEqual(LISTE, vorher);
   assert.equal(ergebnis[0], LISTE[4]);
   assert.deepEqual(suche([], 'bank'), []);
+});
+
+test('Ähnliche: gleicher Hauptmuskel, gleiche helfende zuerst, nie sie selbst, Vorhandenes oder Ausgeblendetes', () => {
+  const u = (id, muskel, weitereMuskeln, mehr = {}) => ({ id, name: id, muskel, weitereMuskeln, ...mehr });
+  const bank = u('bank', 'brust', ['trizeps', 'schultern']);
+  const liste = [bank, u('fliegende', 'brust', ['schultern']), u('schraeg', 'brust', ['schultern', 'trizeps']), u('presse', 'brust', ['trizeps', 'schultern']),
+    u('dabei', 'brust', ['trizeps', 'schultern']), u('weg', 'brust', ['trizeps', 'schultern'], { archiviert: true }), u('seil', 'trizeps', []), { id: 'eigen', name: 'eigen', muskel: 'brust' }];
+  const ids = (wahl) => aehnliche(bank, liste, wahl).map((x) => x.id);
+  assert.deepEqual(ids({ ausser: ['dabei'] }), ['presse', 'schraeg', 'fliegende', 'eigen']);
+  assert.deepEqual(ids({ zuletzt: ['presse'] }).slice(0, 2), ['presse', 'dabei']);
 });

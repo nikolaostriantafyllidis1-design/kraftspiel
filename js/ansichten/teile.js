@@ -47,8 +47,8 @@ export function wannText(ms, jetzt) {
 }
 
 // Eine Zeile zum Umsortieren und Löschen, für Sätze, Übungen und Workouts.
-// `ziel` macht den Namen zum Link, ohne `entferne` fehlt die Taste zum Löschen.
-export function ordnungszeile({ liste, schluessel, name, angabe, ziel, stelle, anzahl, verschiebe, entferne }) {
+// `ziel` macht den Namen zum Link, `beiTipp` läuft davor, ohne `entferne` fehlt die Taste zum Löschen.
+export function ordnungszeile({ liste, schluessel, name, angabe, ziel, beiTipp = null, stelle, anzahl, verschiebe, entferne }) {
   const taste = (zeichen, was, tun, aus = false) => {
     const t = bau('button', { type: 'button', textContent: zeichen, disabled: aus, onclick: tun })
     t.setAttribute('aria-label', `${name} ${was}`)
@@ -62,7 +62,7 @@ export function ordnungszeile({ liste, schluessel, name, angabe, ziel, stelle, a
     ;(dran.disabled ? (dran === hoch ? runter : hoch) : dran).focus({ preventScroll: true })
   }
   const text = [bau('b', { textContent: name }), bau('span', { textContent: angabe })]
-  const li = bau('li', {}, ziel ? bau('a', { href: ziel }, ...text) : bau('div', {}, ...text),
+  const li = bau('li', {}, ziel ? bau('a', { href: ziel, onclick: beiTipp }, ...text) : bau('div', {}, ...text),
     taste('↑', 'nach oben', schiebe(-1, 'hoch'), stelle === 0),
     taste('↓', 'nach unten', schiebe(1, 'runter'), stelle === anzahl - 1))
   if (entferne) li.append(taste('✕', 'löschen', entferne))

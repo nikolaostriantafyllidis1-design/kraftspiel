@@ -87,3 +87,21 @@ export function suche(uebungen, text, { muskel, zuletzt = [], geraete = {} } = {
     (a.uebung.id < b.uebung.id ? -1 : a.uebung.id > b.uebung.id ? 1 : 0));
   return treffer.map((t) => t.uebung);
 }
+
+/**
+ * Übungen für denselben Hauptmuskel wie `uebung`, die ähnlichsten zuerst (Regel 17):
+ * möglichst dieselben helfenden Muskeln, dann zuletzt benutzte, dann nach Alphabet.
+ */
+export function aehnliche(uebung, uebungen, { ausser = [], zuletzt = [] } = {}) {
+  const hier = uebung.weitereMuskeln ?? [];
+  const naehe = ({ weitereMuskeln: dort = [] }) => {
+    const alle = new Set([...hier, ...dort]).size;
+    const gemeinsam = dort.filter((m) => hier.includes(m)).length;
+    // Der wichtigste helfende Muskel steht vorn und zählt etwas mehr.
+    return (alle ? gemeinsam / alle : 1) + (hier[0] === dort[0] ? 0.1 : 0);
+  };
+  const platz = ({ id }) => (zuletzt.includes(id) ? zuletzt.indexOf(id) : zuletzt.length);
+  return uebungen
+    .filter((u) => !u.archiviert && u.id !== uebung.id && u.muskel === uebung.muskel && !ausser.includes(u.id))
+    .sort((a, b) => naehe(b) - naehe(a) || platz(a) - platz(b) || nachName.compare(a.name, b.name));
+}

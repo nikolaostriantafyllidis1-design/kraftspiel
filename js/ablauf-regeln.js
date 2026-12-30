@@ -154,6 +154,30 @@ export function verschiebeSatz(training, uebungId, satzId, nach) {
   return { ok: true, training: mitSaetzen(training, uebungId, verschiebe(uebung.saetze, von, nach)) }
 }
 
+// --- Tauschen (Regel 17) ------------------------------------------------------
+// `neue` kommt aus `uebungFuersTraining`. Fertige Sätze bleiben bei der alten Übung, die neue bekommt die restlichen.
+export function tauscheUebung(training, uebungId, neue, neueId) {
+  const stelle = training.uebungen.findIndex((u) => u.uebungId === uebungId)
+  if (stelle < 0) return nein('fehlt')
+  if (training.uebungen.some((u) => u.uebungId === neue.uebungId)) return nein('schon-da')
+  const alte = training.uebungen[stelle]
+  const fertige = alte.saetze.filter((s) => s.fertig)
+  const rest = alte.saetze.filter((s) => !s.fertig && s.art !== 'aufwaermen')
+  const dafuer = fertige.length
+    ? [{ ...alte, saetze: fertige }, rest.length ? { ...neue, saetze: rest.map(() => leererSatz('normal', neueId)) } : neue]
+    : [neue]
+  const uebungen = training.uebungen.flatMap((u, i) => (i === stelle ? dafuer : [u]))
+  return { ok: true, training: { ...training, uebungen } }
+}
+
+// --- Übersicht (Regel 16) -----------------------------------------------------
+// Die nächste andere Übung mit offenen Sätzen, erst weiter hinten, dann von vorn. Sonst null.
+export function danach(training, uebungId) {
+  const hier = training.uebungen.findIndex((u) => u.uebungId === uebungId)
+  const andere = [...training.uebungen.slice(hier + 1), ...training.uebungen.slice(0, Math.max(0, hier))]
+  return andere.find((u) => u.saetze.some((s) => !s.fertig))?.uebungId ?? null
+}
+
 // --- Abschluss (Regel 12) --------------------------------------------------
 // Fertige Aufwärmsätze zählen als fertige Sätze, stehen aber auch einzeln da.
 export function abschluss(training, ende) {

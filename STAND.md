@@ -1,12 +1,12 @@
 # Stand: Kraftspiel (Ordner Fitness-App)
 
 ## Stand (30.12.2026)
-Pakete 1 bis 11, 13 und 14 sind fertig. **Online sind erst 1 bis 8.** 9 (Pausenuhr), 10 (Verlauf), 11 (Sicherung), 13 (Übungsseite) und 14 (Workouts) liegen nur lokal in Git, Hochladen nur auf Ansage („Noch nicht“, 30.12.2026).
+Pakete 1 bis 11, 13, 14 und 17 sind fertig. **Online sind erst 1 bis 8.** 9 (Pausenuhr), 10 (Verlauf), 11 (Sicherung), 13 (Übungsseite), 14 (Workouts) und 17 (Im Studio: Übersicht, Tauschen, Notiz) liegen nur lokal in Git, Hochladen nur auf Ansage („Noch nicht“, 30.12.2026).
 
 Gerätetest (Halt 2) am Samsung bestanden. Alles ab Paket 4 ist nur in Edge am Laptop geprüft. Am Handy offen: Tippen bei offener Tastatur, Ton und Vibration, Bildschirm bleibt an, Teilen-Menü der Sicherung.
 
 ## Nächster Schritt
-Urteil zu den Workouts abwarten, dann Paket 15 (Fortschritt), 16 (Fotos und Videos der Bewegung, erst drei als Probe). Siehe Plan. Paket 12 (einmal echt trainieren) bleibt offen.
+Paket 15 (Fortschritt). Danach 12 (einmal echt trainieren, dafür erst hochladen, nur auf Ansage), 18 (Ziel für den nächsten Satz), 16 (Fotos und Videos, erst drei als Probe). Einzelheiten im Plan, Abschnitt 9. Urteil zu Workouts und Paket 17 steht aus.
 
 ## Feste Regeln
 Stehen in `CLAUDE.md` und im Plan. Selbst gefüllte Lücken:
@@ -16,6 +16,7 @@ Stehen in `CLAUDE.md` und im Plan. Selbst gefüllte Lücken:
 - „Fortsetzen“ wird nicht gespeichert, nach einem Neustart fragt die App wieder
 - Speichern, Verwerfen und Starten zählen in der ersten halben Sekunde nicht (Doppeltipp)
 - Workouts: Mitgelieferte stehen nur in `js/workouts.js`, geänderte und gelöschte in `plaene`. Satzzahl kommt vom letzten Mal, sonst drei. Sicherung ist Fassung 2, Fassung 1 bleibt einspielbar
+- Notiz je Übung steht bei den Einstellungen (`jeUebung`), nicht im Training. Auf niedrigen Handys weicht „Danach“ der Notiz und beides einer Meldung
 - Texte in `js/anleitungen.js` und Figur in `koerper.js` sind selbst gemacht
 - Verlauf speichert beim Tippen. Der letzte Satz lässt sich nicht löschen, nur das ganze Training
 - Einspielen: Steht ein Training auf dem Handy anders als in der Datei, gilt das Handy
@@ -36,6 +37,7 @@ Das Muster liegt in Git: `git show c641599:muster/b-ein-satz.html`
 - 29.12.2026: Name „Kraftspiel“
 - 29.12.2026: Bei GitHub Pages bleiben, auch mit dem Benutzernamen in der Adresse.
 - 30.12.2026: Alle 18 Empfehlungen übernommen
+- 30.12.2026: Reihenfolge nach der Kritik von Gemini und ChatGPT: 17, 15, 12, 18, 16
 - 30.12.2026: Übungen auch mit Videos zeigen, nicht nur mit Fotos (Paket 16)
 
 ## Verworfen

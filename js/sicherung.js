@@ -73,7 +73,7 @@ const FELDER = {
     laufendePause: [oderNull(istObjekt), 'die laufende Pause'], jeUebung: [istObjekt, 'die Angabe je Übung'],
     workoutFolge: [(w) => Array.isArray(w) && w.length <= GRENZEN.workoutFolge && w.every(id), 'die Reihenfolge der Workouts'],
   },
-  jeUebung: { pauseSek: [ganz(0, GRENZEN.pauseSek), 'eine Pause'], schrittKg: [(w) => kg(w) && w > 0, 'ein Gewichtsschritt'] },
+  jeUebung: { pauseSek: [ganz(0, GRENZEN.pauseSek), 'eine Pause'], schrittKg: [(w) => kg(w) && w > 0, 'ein Gewichtsschritt'], notiz: [text(GRENZEN.notiz), 'die Notiz einer Übung'] },
   laufendePause: { endeUm: [zeit, 'das Ende der laufenden Pause'], satzId: [oderNull(id), 'der Satz der laufenden Pause'] },
 }
 
@@ -258,7 +258,9 @@ export function fuehreZusammen(geraet, { daten: datei, erstelltUm }) {
   }
   const einstellungen = { ...datei.einstellungen, ...geraet.einstellungen }
   if (datei.einstellungen.jeUebung || geraet.einstellungen.jeUebung) {
-    einstellungen.jeUebung = { ...datei.einstellungen.jeUebung, ...geraet.einstellungen.jeUebung }
+    const [dort, hier] = [datei.einstellungen.jeUebung ?? {}, geraet.einstellungen.jeUebung ?? {}]
+    // Je Angabe, nicht je Übung: Sonst ginge eine Notiz verloren, nur weil hier schon eine Pause gemerkt ist.
+    einstellungen.jeUebung = Object.fromEntries(Object.keys({ ...dort, ...hier }).map((uebungId) => [uebungId, { ...dort[uebungId], ...hier[uebungId] }]))
   }
   // Workouts aus der Datei, die hier noch keinen Platz haben, kommen dahinter.
   if (datei.einstellungen.workoutFolge || geraet.einstellungen.workoutFolge) {

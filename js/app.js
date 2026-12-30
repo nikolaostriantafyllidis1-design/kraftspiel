@@ -12,8 +12,9 @@ const reiter = [...document.querySelectorAll('nav a')]
 const bereiche = [...document.querySelectorAll('main > section')]
 
 const uebungen = uebungswahl({
+  imTraining: () => training.uebungen(),
   beiWahl(id, wofuer) {
-    const ziel = { training, verlauf, workout: workouts }[wofuer]
+    const ziel = { training, verlauf, workout: workouts, tausch: { nimmUebungAuf: (neue) => training.tausche(uebungen.getauschte(), neue) } }[wofuer]
     ziel.nimmUebungAuf(id)
     // Ersetzt die Liste in der Zurück-Taste, damit sie nicht wieder dorthin führt.
     location.replace(ziel.zurueckZu?.() ?? '#training')
@@ -47,7 +48,7 @@ const sicherung = sicherungsansicht({ beiEingespielt: () => ladeAlles(true) })
 function zeigeBereich() {
   uebungen.stelleEin(location.hash)
   const [seite] = location.hash.split('/')
-  const ziel = { '#uebung-dazu': '#uebungen', '#verlauf-uebung': '#uebungen', '#workout-uebung': '#uebungen', '#training-uebung': '#uebung', '#workout-anleitung': '#uebung' }[seite] ?? seite
+  const ziel = { '#uebung-dazu': '#uebungen', '#uebung-tauschen': '#uebungen', '#verlauf-uebung': '#uebungen', '#workout-uebung': '#uebungen', '#training-uebung': '#uebung', '#workout-anleitung': '#uebung' }[seite] ?? seite
   const gewaehlt = bereiche.find((b) => `#${b.id}` === ziel) ?? bereiche[0]
   for (const b of bereiche) b.hidden = b !== gewaehlt
   for (const r of reiter) {
@@ -71,6 +72,8 @@ let darfSchreiben = false
 function nurImTraining() {
   if (uebungen.waehltAus() === 'verlauf' && !(darfSchreiben && verlauf.zurueckZu() !== '#verlauf')) return location.replace(location.hash.replace('-uebung/', '-training/'))
   if (uebungen.waehltAus() === 'workout' && !darfSchreiben) return location.replace(location.hash.replace('-uebung/', '/'))
+  // Nach dem Tauschen ist die alte Übung weg, „Zurück“ soll dort nicht noch einmal tauschen.
+  if (uebungen.waehltAus() === 'tausch' && !(darfSchreiben && training.uebungen().includes(uebungen.getauschte()))) return location.replace('#training')
   const gebraucht = uebungen.waehltAus() === 'training' || ['#ordnen', '#einstellen', '#beenden', '#verwerfen'].includes(location.hash)
   if (gebraucht && !(darfSchreiben && training.laeuft())) location.replace('#training')
 }
@@ -100,6 +103,7 @@ async function ladeAlles(darf) {
   await uebungen.lade() // zuerst, das Training braucht die Namen eigener Übungen
   await workouts.lade() // vor dem Training, damit die Liste schon steht, wenn die Startseite erscheint
   await training.lade(darf)
+  uebungen.zeige() // beim Tauschen fehlen in der Liste die Übungen, die schon dabei sind
   geladen = true
   verlauf.vergiss()
   workouts.vergiss()

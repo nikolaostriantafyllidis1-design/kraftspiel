@@ -343,3 +343,13 @@ test('Ausgeben: Teilen als .txt, Abbruch, Herunterladen', async () => {
   const ohne = baue(); ohne.navigator = {}
   assert.equal((await gibAus(sicherung, ohne)).weg, 'heruntergeladen')
 })
+
+test('Notiz je Übung: übersteht die Sicherung, beim Zusammenführen gilt je Angabe das Gerät', () => {
+  const datei = beispiel()
+  datei.einstellungen.jeUebung = { a: { notiz: 'Sitz auf 4', pauseSek: 180 }, b: { notiz: 'alt' }, c: { notiz: 'eng' } }
+  const gelesen = geprueft(datei)
+  assert.deepEqual(gelesen.daten.einstellungen.jeUebung, datei.einstellungen.jeUebung)
+  const geraet = { ...leer(), einstellungen: { jeUebung: { a: { pauseSek: 60 }, b: { notiz: '' } } } }
+  assert.deepEqual(fuehreZusammen(geraet, gelesen).daten.einstellungen.jeUebung,
+    { a: { notiz: 'Sitz auf 4', pauseSek: 60 }, b: { notiz: '' }, c: { notiz: 'eng' } })
+})

@@ -103,19 +103,27 @@
   </section>
   <section id="ordnen" data-reiter="training" aria-labelledby="titel-ordnen" hidden>
     <a class="zurueck" href="#training">‹ Training</a>
-    <h1 id="titel-ordnen">Ordnen</h1>
+    <h1 id="titel-ordnen">Übersicht</h1>
     <p id="ordnen-fehler" role="alert"></p>
     <p id="ordnen-leer">Keine Übung mehr im Training.</p>
+    <div id="ordnen-dran">
+      <p>Gerade dran: <b id="ordnen-dran-name"></b></p>
+      <div><a class="neben" id="ordnen-tauschen">Tauschen</a><a class="neben" href="#einstellen">Notiz und Pause</a></div>
+    </div>
+    <h2 id="ordnen-uebungen-titel">Übungen</h2>
+    <ul class="ordnung" id="ordnen-uebungen"></ul>
     <h2 id="ordnen-saetze-titel">Sätze</h2>
     <ul class="ordnung" id="ordnen-saetze"></ul>
-    <h2>Übungen</h2>
-    <ul class="ordnung" id="ordnen-uebungen"></ul>
     <div id="ordnen-hinweis" class="rueckgaengig" role="status"></div>
   </section>
   <section id="einstellen" data-reiter="training" aria-labelledby="titel-einstellen" hidden>
     <a class="zurueck" href="#training">‹ Training</a>
-    <h1 id="titel-einstellen">Pause und Schritt</h1>
+    <h1 id="titel-einstellen">Notiz und Pause</h1>
     <p>Gilt für <b id="einstellen-uebung"></b>, auch beim nächsten Training.</p>
+    <div class="felder">
+      <label for="notiz">Notiz, zum Beispiel „Sitz auf 4“</label>
+      <input id="notiz" type="text" maxlength="60" autocomplete="off" enterkeyhint="done">
+    </div>
     <div class="stellen" role="group" aria-labelledby="pause-name">
       <span id="pause-name">Pause nach jedem Satz</span>
       <button id="pause-weniger" type="button" aria-label="15 Sekunden weniger">−</button>

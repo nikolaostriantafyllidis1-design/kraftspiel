@@ -329,3 +329,36 @@ describe('Verlauf', () => {
     assert.equal(satzIds(a.nurFertiges(t)), 'b1');
   });
 });
+
+// ---------- Tauschen und Übersicht ----------
+describe('tauscheUebung', () => {
+  const neueIds = () => { let n = 0; return (vor) => `${vor}${++n}`; };
+  const presse = starr(uebung('brustpresse-maschine', [offen('p1'), offen('p2'), offen('p3')]));
+  test('ohne fertigen Satz: gleicher Platz, die alte ist weg', () => {
+    const e = gut(a.tauscheUebung(drei(), KNIE, presse, neueIds()));
+    assert.deepEqual(uebungIds(e.training), [BANK, 'brustpresse-maschine', RUDERN]);
+    assert.equal(satzIds(e.training, 'brustpresse-maschine'), 'p1 p2 p3');
+  });
+  test('mit fertigem Satz: er bleibt, die neue folgt mit den restlichen normalen Sätzen', () => {
+    const t = laufend([uebung(BANK, [fertig('b1'), offen('w', { art: 'aufwaermen' }), offen('b2', { kg: 80 }), offen('b3')]), uebung(KNIE, [offen('k1')])]);
+    const e = gut(a.tauscheUebung(t, BANK, presse, neueIds()));
+    assert.deepEqual(uebungIds(e.training), [BANK, 'brustpresse-maschine', KNIE]);
+    assert.equal(satzIds(e.training), 'b1');
+    assert.deepEqual(e.training.uebungen[1].saetze.map((s) => [s.art, s.kg, s.fertig]), [['normal', null, false], ['normal', null, false]]);
+  });
+  test('alle Sätze fertig: die neue bekommt ihre übliche Zahl', () => {
+    const e = gut(a.tauscheUebung(drei(), BANK, presse, neueIds()));
+    assert.equal(satzIds(e.training, 'brustpresse-maschine'), 'p1 p2 p3');
+  });
+  test('schon dabei oder unbekannt: abgelehnt', () => {
+    abgelehnt(a.tauscheUebung(drei(), BANK, uebung(KNIE, []), neueIds()), 'schon-da');
+    abgelehnt(a.tauscheUebung(drei(), 'gibt-es-nicht', presse, neueIds()), 'fehlt');
+  });
+});
+
+test('danach: nächste Übung mit offenen Sätzen, erst dahinter, dann von vorn', () => {
+  assert.equal(a.danach(drei(), BANK), KNIE);
+  assert.equal(a.danach(drei(), RUDERN), KNIE);
+  assert.equal(a.danach(laufend([uebung(BANK, [offen('b')])]), BANK), null);
+  assert.equal(a.danach(laufend([]), BANK), null);
+});

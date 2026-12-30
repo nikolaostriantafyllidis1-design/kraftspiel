@@ -1,4 +1,4 @@
-// Pause und Gewichtsschritt je Übung. Beides gilt sofort und auch beim nächsten Training.
+// Pause, Gewichtsschritt und Notiz (Regel 18) je Übung. Alles gilt sofort und auch beim nächsten Training.
 import { alsUhr, stellePause } from '../pausenuhr.js'
 import { zahlText } from './teile.js'
 
@@ -8,10 +8,12 @@ export function einstellenansicht({ aktuelles, nenne, werte, merke, ton, setzeTo
   const feld = (id) => document.getElementById(id)
   const fehler = feld('einstellen-fehler')
   const kasten = feld('pausenton')
+  const notizfeld = feld('notiz')
   const id = () => aktuelles().gewaehlteUebung()
 
   function zeichne() {
-    const { pauseSek, schrittKg } = werte(id())
+    const { pauseSek, schrittKg, notiz = '' } = werte(id())
+    if (document.activeElement !== notizfeld) notizfeld.value = notiz
     feld('einstellen-uebung').textContent = nenne(id())
     feld('pause-wert').textContent = pauseSek ? alsUhr(pauseSek) : 'Keine'
     feld('pause-weniger').disabled = pauseSek <= 0
@@ -44,6 +46,8 @@ export function einstellenansicht({ aktuelles, nenne, werte, merke, ton, setzeTo
   feld('pause-mehr').addEventListener('click', pause(1))
   feld('schritt-weniger').addEventListener('click', schritt(-1))
   feld('schritt-mehr').addEventListener('click', schritt(1))
+  notizfeld.addEventListener('input', () => tue(() => merke(id(), { notiz: notizfeld.value.trim() })))
+  notizfeld.addEventListener('keydown', (ereignis) => { if (ereignis.key === 'Enter') notizfeld.blur() })
   kasten.addEventListener('change', () => tue(() => setzeTon(kasten.checked)))
 
   return {

@@ -1,12 +1,13 @@
-// Sätze und Übungen des laufenden Trainings umsortieren und löschen, mit „Rückgängig“ (Regel 14).
+// Übersicht des laufenden Trainings (Regel 16): zu einer Übung springen, umsortieren, löschen mit „Rückgängig“ (Regel 14).
 import { holeZurueck, loescheSatz, loescheUebung, verschiebeSatz, verschiebeUebung } from '../ablauf-regeln.js'
 import { bau, ordnungszeile, satzName, satzText } from './teile.js'
 
 const SPERRE_MS = 500
 
-export function ordnenansicht({ aktuelles, nenne }) {
+export function ordnenansicht({ aktuelles, nenne, springe }) {
   const saetzeTitel = document.getElementById('ordnen-saetze-titel')
   const saetzeListe = document.getElementById('ordnen-saetze')
+  const dran = document.getElementById('ordnen-dran')
   const uebungenListe = document.getElementById('ordnen-uebungen')
   const leer = document.getElementById('ordnen-leer')
   const fehler = document.getElementById('ordnen-fehler')
@@ -52,10 +53,14 @@ export function ordnenansicht({ aktuelles, nenne }) {
     const { training } = lauf
     const jetzige = training.uebungen.find((u) => u.uebungId === lauf.gewaehlteUebung())
     leer.hidden = training.uebungen.length > 0
+    document.getElementById('ordnen-uebungen-titel').hidden = !training.uebungen.length
+    dran.hidden = !jetzige
     saetzeTitel.hidden = !jetzige
     saetzeListe.hidden = !jetzige
     if (jetzige) {
       const { uebungId, saetze } = jetzige
+      document.getElementById('ordnen-dran-name').textContent = nenne(uebungId)
+      document.getElementById('ordnen-tauschen').href = `#uebung-tauschen/${encodeURIComponent(uebungId)}`
       saetzeTitel.textContent = `Sätze: ${nenne(uebungId)}`
       saetzeListe.replaceChildren(...saetze.map((satz, i) => ordnungszeile({
         liste: saetzeListe,
@@ -72,10 +77,13 @@ export function ordnenansicht({ aktuelles, nenne }) {
       liste: uebungenListe,
       schluessel: uebungId, stelle: i, anzahl: training.uebungen.length,
       name: nenne(uebungId),
-      angabe: `${saetze.filter((s) => s.fertig).length} von ${saetze.length} fertig`,
+      angabe: `${saetze.every((s) => s.fertig) ? '✓ ' : ''}${saetze.filter((s) => s.fertig).length} von ${saetze.length} fertig`,
+      ziel: '#training',
+      beiTipp: () => springe(uebungId),
       verschiebe: (nach) => uebernimm(verschiebeUebung(aktuelles().training, uebungId, nach).training),
       entferne: () => entferneUebung(uebungId),
     })))
+    if (jetzige) uebungenListe.children[training.uebungen.indexOf(jetzige)].querySelector('a').setAttribute('aria-current', 'true')
   }
 
   function entferneUebung(uebungId) {

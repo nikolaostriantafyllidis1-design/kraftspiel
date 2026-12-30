@@ -744,7 +744,7 @@ try {
     const [a, b, c] = await saetze();
     const tippe = async (name) => { await seite.click(`[aria-label="${name}"]`); await seite.waitForTimeout(50); };
     const loesche = async (name) => { await tippe(`${name} löschen`); await seite.waitForTimeout(550); };
-    await seite.click('.lauf >> text=Ordnen');
+    await seite.click('.lauf >> text=Übersicht');
     await istDa('ordnen');
     assert.equal(await seite.textContent('#ordnen-saetze-titel'), 'Sätze: Bankdrücken');
 
@@ -778,7 +778,7 @@ try {
     assert.equal(await seite.isVisible('#ordnen-leer'), true);
     await seite.click('#ordnen .zurueck');
     assert.equal(await haupt().textContent(), 'Übung hinzufügen');
-    await seite.click('.lauf >> text=Ordnen');
+    await seite.click('.lauf >> text=Übersicht');
     await seite.click('#ordnen-hinweis button');
     await seite.click('#ordnen .zurueck');
     await seite.waitForSelector('#training:not([hidden])');
@@ -786,6 +786,113 @@ try {
     await seite.reload();
     await seite.waitForSelector('.lauf');
     assert.equal(await ids(), 'unterarmstuetz');
+  });
+
+  await schritt('Übersicht: zeigt den Stand, ein Tipp springt zum ersten offenen Satz, „Danach“ stimmt', async () => {
+    await raeumeAuf();
+    await beginne();
+    for (const id of ['bankdruecken-langhantel', 'klimmzuege-obergriff', 'unterarmstuetz']) await nimm(id);
+    assert.equal(await seite.textContent('.lauf .folgt'), 'Danach: Bankdrücken');
+    await seite.click('.lauf >> text=Übersicht'); await istDa('ordnen');
+    assert.equal(await seite.textContent('#ordnen-uebungen [aria-current] b'), 'Unterarmstütz');
+    await seite.click('#ordnen-uebungen >> text=Bankdrücken'); await istDa('training');
+    assert.equal(await seite.textContent('.lauf h2'), 'Bankdrücken');
+    assert.equal(await seite.textContent('.lauf .folgt'), 'Danach: Klimmzüge');
+    // Der zweite Tipp eines Doppeltipps hakt nichts ab.
+    await haupt().click();
+    await seite.waitForTimeout(550);
+    await trage('80', '8'); await hake();
+    await seite.click('.lauf >> text=Übersicht'); await istDa('ordnen');
+    assert.equal(await seite.locator('#ordnen-uebungen li').first().locator('span').textContent(), '1 von 3 fertig');
+    await bild('s1-uebersicht');
+    await seite.click('#ordnen-uebungen >> text=Klimmzüge'); await istDa('training');
+    await seite.waitForTimeout(550);
+    await seite.click('.lauf >> text=Übersicht'); await istDa('ordnen');
+    await seite.click('#ordnen-uebungen >> text=Bankdrücken'); await istDa('training');
+    assert.equal(await kachel(1).getAttribute('aria-current'), 'true');
+  });
+
+  await schritt('Tauschen: nur heute, fertige Sätze bleiben, ähnliche oben, schon Vorhandenes springt, Zurück tauscht nicht noch einmal', async () => {
+    await raeumeAuf();
+    await seite.click('[data-workout="push"]');
+    await seite.waitForSelector('.lauf');
+    await seite.waitForTimeout(550);
+    const ids = async () => (await laufendes()).uebungen.map((u) => u.uebungId);
+    const vorher = await ids();
+    const zumTauschen = async () => {
+      await seite.click('.lauf >> text=Übersicht'); await istDa('ordnen');
+      await seite.click('#ordnen-tauschen'); await istDa('uebungen');
+    };
+    await zumTauschen();
+    assert.equal(await seite.textContent('#titel-uebungen'), 'Übung tauschen');
+    assert.equal(await seite.textContent('nav [aria-current]'), 'Training');
+    const oben = () => seite.locator('#treffer ul').first().locator('b').allTextContents();
+    const erste = await oben();
+    assert.equal(await seite.locator('#treffer h2').first().textContent(), 'Ähnlich wie Bankdrücken');
+    assert.ok(erste.includes('Brustpresse') && !erste.includes('Bankdrücken') && !erste.includes('Kurzhantel-Schrägbankdrücken'), erste.join());
+    await bild('s2-tauschen');
+    await seite.reload();
+    await seite.waitForSelector('#treffer h2');
+    await wartetBis(async () => (await oben()).join() === erste.join());
+    // Über die Seite der Übung geht es ebenso.
+    await seite.locator('[aria-label="Brustpresse ansehen"]').first().click(); await istDa('uebung');
+    await seite.click('#uebung-nehmen'); await istDa('training');
+    assert.equal(await seite.textContent('.lauf h2'), 'Brustpresse');
+    assert.equal(await seite.textContent('.lauf .status'), 'Heute statt Bankdrücken.');
+    await bild('s3-getauscht');
+    assert.deepEqual(await ids(), ['brustpresse-maschine', ...vorher.slice(1)]);
+    await seite.goto(`http://127.0.0.1:${port}${UNTERORDNER}#uebung-tauschen/${BANKID}`);
+    await istDa('training');
+    await wartetBis(() => seite.evaluate(() => location.hash === '#training'));
+
+    await seite.waitForTimeout(550);
+    await trage('50', '10'); await hake();
+    await zumTauschen();
+    await seite.click(`#treffer [data-id="${BANKID}"]`); await istDa('training');
+    assert.deepEqual((await laufendes()).uebungen.slice(0, 2).map((u) => [u.uebungId, u.saetze.map((s) => s.fertig)]),
+      [['brustpresse-maschine', [true]], [BANKID, [false, false]]]);
+    assert.equal(await seite.getAttribute('.pausenuhr', 'data-zustand'), 'laeuft'); // die Pause gehört zu einem Satz, den es noch gibt
+    await seite.waitForTimeout(550);
+    await zumTauschen();
+    await seite.locator('#treffer [data-id="butterfly-maschine"]').first().click(); await istDa('training');
+    assert.equal(await seite.textContent('.lauf h2'), 'Butterfly');
+    assert.equal((await ids()).length, 7);
+    // Das Workout selbst bleibt, wie es war.
+    assert.equal((await seite.evaluate(async () => (await import(new URL('js/speicher.js', document.baseURI))).speicher.lesePlaene())).length, 0);
+    await raeumeAuf();
+  });
+
+  await schritt('Notiz: gilt je Übung, bleibt Text, steht nach Neuladen und im nächsten Training wieder da', async () => {
+    await raeumeAuf();
+    await beginne();
+    await nimm(BANKID);
+    await seite.click('.pausenwahl'); await istDa('einstellen');
+    await seite.locator('#notiz').pressSequentially('Sitz auf 4 <b>');
+    await bild('s4-notiz');
+    await seite.click('#einstellen .zurueck'); await istDa('training');
+    assert.equal(await seite.textContent('.lauf .notiz'), 'Notiz: Sitz auf 4 <b>');
+    await bild('s5-notiz-im-training');
+    await seite.reload();
+    await seite.waitForSelector('.lauf');
+    assert.equal(await seite.textContent('.lauf .notiz'), 'Notiz: Sitz auf 4 <b>');
+    await nimm('klimmzuege-obergriff');
+    assert.equal(await seite.isVisible('.lauf .notiz'), false);
+    await zahl('wdh').fill('8'); await hake();
+    // Während der Pause führt der Weg über die Übersicht.
+    await seite.click('.lauf >> text=Übersicht'); await istDa('ordnen');
+    await seite.click('#ordnen-dran >> text=Notiz und Pause'); await istDa('einstellen');
+    assert.equal(await seite.inputValue('#notiz'), '');
+    await seite.click('#einstellen .zurueck'); await istDa('training');
+    await beende();
+    await beginne();
+    await nimm(BANKID);
+    assert.equal(await seite.textContent('.lauf .notiz'), 'Notiz: Sitz auf 4 <b>');
+    await seite.click('.pausenwahl'); await istDa('einstellen');
+    await seite.fill('#notiz', '');
+    await seite.click('#einstellen .zurueck'); await istDa('training');
+    assert.equal(await seite.isVisible('.lauf .notiz'), false);
+    await seite.evaluate(async () => (await import(new URL('js/speicher.js', document.baseURI))).speicher.setzeEinstellungen({ jeUebung: {} }));
+    await raeumeAuf();
   });
 
   // --- Pause ---------------------------------------------------------------------
@@ -861,7 +968,7 @@ try {
     assert.equal(await uhrStand(), 'aus');
     await hake();
     assert.equal(await uhrStand(), 'laeuft');
-    await seite.click('.lauf >> text=Ordnen');
+    await seite.click('.lauf >> text=Übersicht');
     await seite.waitForSelector('#pausenhinweis');
     assert.match(await seite.textContent('#pausenhinweis'), /^Pause 1:/);
     await seite.click('[aria-label="Satz 2 löschen"]');
@@ -1510,9 +1617,11 @@ try {
       await seite.click('.pausenwahl'); await istDa('einstellen');
       await pruefe('einstellen');
       await seite.click('#einstellen .zurueck');
-      await seite.click('.lauf >> text=Ordnen'); await istDa('ordnen');
+      await seite.click('.lauf >> text=Übersicht'); await istDa('ordnen');
       await seite.locator('#ordnen-uebungen button').last().click();
       await pruefe('ordnen');
+      await seite.click('#ordnen-tauschen'); await istDa('uebungen');
+      await pruefe('tauschen');
     }
     await seite.setViewportSize({ width: 375, height: 700 });
     await raeumeAuf();
@@ -1554,6 +1663,18 @@ try {
           await seite.click('.pausenuhr >> text=Weiter');
         }
       }
+      // Die längste Notiz bei der Übung mit den meisten Zeilen
+      await nimm('klimmzuege-obergriff');
+      await seite.click('.pausenwahl'); await istDa('einstellen');
+      await seite.fill('#notiz', 'Griff eng, Sitz auf 4, Polster ganz oben, Schulter tief unte');
+      await seite.click('#einstellen .zurueck'); await istDa('training');
+      for (const v of await verdeckt()) fehler.push(`${breite} Notiz und Meldung verdeckt: ${v}`);
+      await kachel(2).click(); // die Meldung ist weg, die Notiz steht da
+      assert.equal(await seite.isVisible('.lauf .notiz'), true);
+      for (const v of await verdeckt()) fehler.push(`${breite} Notiz verdeckt: ${v}`);
+      await bild(`t14-${breite}-notiz`);
+      await seite.evaluate(async () => (await import(new URL('js/speicher.js', document.baseURI))).speicher.setzeEinstellungen({ jeUebung: {} }));
+      await nimm('ueberkopf-trizepsdruecken-kurzhantel');
       const vorher = await lage();
       await zahl('kg').click();
       for (const zeichen of '102,25') {

@@ -1,6 +1,6 @@
 // Ansicht des laufenden Trainings: immer genau ein Satz groß im Bild.
 // Regelnummern beziehen sich auf Abschnitt 5 im Umsetzungsplan.
-import { leererSatz, neuesTraining, trainingAus, uebungFuersTraining } from '../ablauf-regeln.js'
+import { danach, leererSatz, neuesTraining, tauscheUebung, trainingAus, uebungFuersTraining } from '../ablauf-regeln.js'
 import { letztesMal, vorschlag } from '../rechnen.js'
 import { alsUhr, erstellePausenuhr, erstelleTon, erstelleWachhalter } from '../pausenuhr.js'
 import { neueId, speicher, VORGABEN } from '../speicher.js'
@@ -30,7 +30,10 @@ export function trainingsansicht({ findeUebung, oeffneWahl, beiWechsel }) {
   let beendetUm = -Infinity
   const aktuelles = () => ansicht
   const nenne = (id) => findeUebung(id)?.name ?? 'Unbekannte Übung'
-  const ordnen = ordnenansicht({ aktuelles, nenne })
+  const ordnen = ordnenansicht({ aktuelles, nenne, springe(id) {
+    ansicht.springe(id)
+    sperreKurz()
+  } })
 
   // --- Pause (Regel 10) und Bildschirm an (Regel 11) ---
   let einstellungen = { ...VORGABEN }
@@ -153,7 +156,8 @@ export function trainingsansicht({ findeUebung, oeffneWahl, beiWechsel }) {
       startetGerade = false
     }
   }
-  // Hier lag eben noch das Workout. Ein Doppeltipp darf keinen Satz abhaken und keine Zahl ändern.
+  const sperreKurz = () => { nachStartBis = performance.now() + SPERRE_MS }
+  // Hier lag eben noch das Workout, die Übersicht oder die Liste zum Tauschen. Ein Doppeltipp darf keinen Satz abhaken und keine Zahl ändern.
   behaelter.addEventListener('click', (ereignis) => {
     if (performance.now() >= nachStartBis) return
     ereignis.preventDefault()
@@ -192,6 +196,11 @@ export function trainingsansicht({ findeUebung, oeffneWahl, beiWechsel }) {
     starteWorkout,
     laeuft: () => Boolean(ansicht),
     nimmUebungAuf: (id) => ansicht?.nimmUebungAuf(id),
+    tausche(alte, neue) {
+      ansicht?.tausche(alte, neue)
+      sperreKurz()
+    },
+    uebungen: () => ansicht?.training.uebungen.map((u) => u.uebungId) ?? [],
     // Alte Werte und Übungsnamen können sich in den anderen Reitern geändert haben.
     auffrischen() {
       if (!ansicht) return
@@ -221,7 +230,7 @@ function zeigeTraining({
   const stoerung = bau('p', { className: 'stoerung', hidden: true })
   stoerung.setAttribute('role', 'alert')
   const hinzu = bau('button', { type: 'button', className: 'hinzu', textContent: 'Übung hinzufügen' })
-  const ordnen = bau('a', { href: '#ordnen', textContent: 'Ordnen' })
+  const ordnen = bau('a', { href: '#ordnen', textContent: 'Übersicht' })
   const beenden = bau('a', { href: '#beenden', textContent: 'Beenden' })
   const vor = bau('button', { type: 'button', textContent: '‹' })
   const nach = bau('button', { type: 'button', textContent: '›' })
@@ -237,12 +246,14 @@ function zeigeTraining({
   const ohneTaste = bau('button', { type: 'button', className: 'ohne', textContent: 'Ohne Zusatzgewicht' })
   const zahlen = bau('div', { className: 'zahlen' }, zeilen.kg.zeile, ohneTaste, zeilen.wdh.zeile, zeilen.sek.zeile)
   const alt = bau('p', { className: 'alt' })
+  const notiz = bau('p', { className: 'notiz' })
+  const folgt = bau('p', { className: 'folgt' })
   const haupt = bau('button', { type: 'button', className: 'haupt' })
   const status = bau('p', { className: 'status' })
   status.setAttribute('role', 'status')
   const leer = bau('p', { className: 'leer', textContent: 'Noch keine Übung. Füg deine erste hinzu.' })
   const pausenwahl = bau('a', { className: 'pausenwahl', href: '#einstellen' }, bau('span'), bau('span', { textContent: 'Ändern' }))
-  const satzTeil = bau('div', { className: 'satzteil' }, wahl, kacheln, bau('div', { className: 'vorher' }, alt, artTaste), zahlen, uhrPlatz, pausenwahl)
+  const satzTeil = bau('div', { className: 'satzteil' }, wahl, kacheln, bau('div', { className: 'vorher' }, alt, artTaste), notiz, zahlen, uhrPlatz, pausenwahl, folgt)
   const lauf = bau('div', { className: 'lauf' }, stoerung,
     bau('div', { className: 'kopf' }, hinzu, ordnen, beenden), leer, satzTeil, status, haupt)
   behaelter.replaceChildren(lauf)
@@ -446,7 +457,21 @@ function zeigeTraining({
     gehe(training.uebungen.length - 1, 0)
   }
 
-  // Eine Änderung von außen (Ordnen, Name). Gewählt bleibt derselbe Satz, sonst rückt der nächste nach.
+  // Regel 17: nur für heute. Das Workout und die gemerkten Werte der alten Übung bleiben.
+  function tausche(alte, neue) {
+    const ergebnis = tauscheUebung(training, alte, uebungFuersTraining(neue, { fertige, neueId, pauseSek: werte(neue).pauseSek }), neueId)
+    if (!ergebnis.ok) return ergebnis.grund === 'schon-da' && nimmUebungAuf(neue)
+    ersetze(ergebnis.training)
+    springe(neue)
+    status.textContent = `Heute statt ${uebungZu(alte).name}.`
+  }
+
+  function springe(uebungId) {
+    const stelle = training.uebungen.findIndex((u) => u.uebungId === uebungId)
+    if (stelle >= 0) gehe(stelle, ersterOffener(stelle))
+  }
+
+  // Eine Änderung von außen (Übersicht, Name). Gewählt bleibt derselbe Satz, sonst rückt der nächste nach.
   function ersetze(neu) {
     const uebungId = eintrag()?.uebungId
     const satzId = eintrag()?.saetze[b]?.id
@@ -553,7 +578,10 @@ function zeigeTraining({
     nach.disabled = a === training.uebungen.length - 1
     zeichneKacheln(saetze, uebung.art)
     artTaste.textContent = satz.art === 'aufwaermen' ? 'Wieder normal' : 'Als Aufwärmsatz'
-    const { pauseSek, schrittKg } = werte(uebungId)
+    const { pauseSek, schrittKg, notiz: gemerkte } = werte(uebungId)
+    notiz.textContent = gemerkte ? `Notiz: ${gemerkte}` : ''
+    const naechste = danach(training, uebungId)
+    folgt.textContent = naechste ? `Danach: ${uebungZu(naechste).name}` : ''
     pausenwahl.firstChild.textContent = [pauseSek ? `Pause ${alsUhr(pauseSek)}` : 'Keine Pause', hatGewicht(uebungId) && `Schritt ${zahlText(schrittKg)} kg`].filter(Boolean).join(', ')
     for (const feld of Object.keys(FELDER)) zeichneZeile(feld, uebung, satz)
     ohneTaste.hidden = uebung.art !== 'koerpergewicht'
@@ -600,6 +628,8 @@ function zeigeTraining({
     gewaehlteUebung: () => eintrag()?.uebungId,
     artVon: (id) => uebungZu(id).art,
     nimmUebungAuf,
+    tausche,
+    springe,
     async auffrischen() {
       fertige = await speicher.leseFertige().catch(() => fertige)
       zeichne()
