@@ -1,0 +1,26 @@
+/* Verlauf: Einzelansicht. Liste und Grundfarben kommen aus app.css. */
+#verlauf-hinweis:empty, #vt-fehler:empty, #vl-fehler:empty, .vt-klage:empty { display: none }
+#verlauf-hinweis, #vt-fehler, #vl-fehler { margin-bottom: 12px; color: var(--text); font-weight: 600 }
+#vt-zeit, #vt-summe { font-size: 17px }
+#vt-inhalt { flex: 1; display: flex; flex-direction: column; min-width: 0 }
+#titel-vt { overflow-wrap: anywhere }
+
+#vt-inhalt summary { min-height: 48px; display: flex; align-items: center; color: var(--leise); text-decoration: underline; text-underline-offset: 4px; cursor: pointer }
+#vt-inhalt details label { display: block }
+#vt-inhalt input[type="datetime-local"] { min-width: 0; appearance: none }
+
+.vt-uebung { margin-top: 16px; padding-top: 16px; border-top: 1px solid var(--rand) }
+.vt-uebung h2 { font-size: 19px; font-weight: 600; line-height: 1.25; overflow-wrap: anywhere }
+.vt-satz { display: grid; grid-template-columns: 48px repeat(2, minmax(0, 1fr)) 48px; gap: 6px; align-items: center; margin-top: 6px }
+.vt-zeit .vt-satz { grid-template-columns: 48px minmax(0, 1fr) 48px }
+.vt-kopf { color: var(--leise); font-size: 15px; line-height: 1.2; text-align: center }
+.vt-satz button { min-height: 52px; font-weight: 600; font-size: 19px }
+.vt-satz input { min-height: 52px; padding: 0 4px; text-align: center; font-weight: 600; font-size: 21px }
+.vt-satz input[aria-invalid="true"] { border: 3px solid var(--fehler) }
+.vt-klage { margin-top: 6px; color: var(--fehler); font-size: 16px; font-weight: 600 }
+.vt-tasten { display: flex; justify-content: space-between; margin-top: 4px }
+.vt-tasten button { min-width: 48px; min-height: 48px; font-weight: 600 }
+.vt-tasten button:last-child { color: var(--leise); font-weight: 400; text-decoration: underline; text-underline-offset: 4px }
+#vt-inhalt .neben { margin-top: 24px }
+#vt-inhalt .haupt { width: 100%; margin-top: 16px }
+#vt-inhalt .leise { margin-bottom: 8px }

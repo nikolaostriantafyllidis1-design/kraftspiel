@@ -1,22 +1,16 @@
 // Ansicht des laufenden Trainings: immer genau ein Satz groß im Bild.
 // Regelnummern beziehen sich auf Abschnitt 5 im Umsetzungsplan.
 import { neuesTraining } from '../ablauf-regeln.js'
-import { anzahlSaetze, leseKg, leseSek, leseWdh, letztesMal, vorschlag } from '../rechnen.js'
+import { anzahlSaetze, letztesMal, vorschlag } from '../rechnen.js'
 import { alsUhr, erstellePausenuhr, erstelleTon, erstelleWachhalter } from '../pausenuhr.js'
 import { neueId, speicher, VORGABEN } from '../speicher.js'
 import { GERAETE } from '../uebungen.js'
 import { abschlussansicht } from './abschluss.js'
 import { einstellenansicht } from './einstellen.js'
+import { FELDER, FELDER_JE_ART, PFLICHT_JE_ART } from './felder.js'
 import { ordnenansicht } from './ordnen.js'
 import { bau, satzName, satzNummer, satzText, zahlText } from './teile.js'
 
-const FELDER = {
-  kg: { lese: leseKg, tastatur: 'decimal', von: 0, name: 'Gewicht', hilfe: 'Nur Zahlen wie 82,5' },
-  wdh: { lese: leseWdh, tastatur: 'numeric', schritt: 1, von: 1, name: 'Wiederholungen', hilfe: 'Ganze Zahl von 1 bis 999' },
-  sek: { lese: leseSek, tastatur: 'numeric', schritt: 5, von: 1, name: 'Sekunden', hilfe: 'Ganze Zahl von 1 bis 3600' },
-}
-const FELDER_JE_ART = { gewicht: ['kg', 'wdh'], koerpergewicht: ['kg', 'wdh'], zeit: ['sek'] }
-const PFLICHT_JE_ART = { gewicht: ['kg', 'wdh'], koerpergewicht: ['wdh'], zeit: ['sek'] }
 const SPERRE_MS = 500
 
 const istKurzhantel = (uebung) => uebung.geraet === 'kurzhantel'
@@ -126,31 +120,29 @@ export function trainingsansicht({ findeUebung, oeffneWahl, beiWechsel }) {
     if (training && darf) await uhr.lade((id) => training.uebungen.some((u) => u.saetze.some((s) => s.id === id && s.fertig)))
     else uhr.leere()
     zeigeZustand()
-    zeigeVerlauf(fertige.length)
     ordnen.zeige(location.hash)
     einstellen.zeige(location.hash)
     abschluss.zeige(location.hash)
   }
 
-  // Bis zur Liste aus Paket 10 sagt der Reiter wenigstens, dass nichts verloren ist.
-  function zeigeVerlauf(anzahl) {
-    if (!anzahl) return
-    document.getElementById('verlauf-text').textContent = `${anzahl === 1 ? '1 Training ist' : `${anzahl} Trainings sind`} gespeichert. Ansehen kannst du sie hier bald.`
+  // Auch für „Wiederholen“ im Verlauf. Muss noch im Tipp aufgerufen werden, sonst gibt der Browser den Ton nicht frei.
+  async function starte(training) {
+    ton.bereite()
+    await speicher.starteTraining(training)
+    starthinweis.textContent = ''
+    abschluss.vergiss()
+    await lade()
+    beiWechsel()
   }
 
   starten.addEventListener('click', async () => {
     // Eben lag hier noch „Beenden und speichern“. Ein Doppeltipp startet kein neues Training.
     if (performance.now() - beendetUm < SPERRE_MS) return
-    ton.bereite() // noch im Tipp, sonst gibt der Browser den Ton nicht frei
     starten.disabled = true
     startfehler.textContent = ''
-    starthinweis.textContent = ''
     try {
-      await speicher.starteTraining(neuesTraining({ id: neueId(), jetzt: Date.now() }))
-      abschluss.vergiss()
-      await lade()
+      await starte(neuesTraining({ id: neueId(), jetzt: Date.now() }))
       behaelter.querySelector('.haupt')?.focus()
-      beiWechsel()
     } catch (fehler) {
       startfehler.textContent = fehler.message
     } finally {
@@ -171,6 +163,7 @@ export function trainingsansicht({ findeUebung, oeffneWahl, beiWechsel }) {
 
   return {
     lade,
+    starte,
     laeuft: () => Boolean(ansicht),
     nimmUebungAuf: (id) => ansicht?.nimmUebungAuf(id),
     // Alte Werte und Übungsnamen können sich in den anderen Reitern geändert haben.

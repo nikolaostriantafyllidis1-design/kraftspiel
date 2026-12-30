@@ -288,3 +288,25 @@ describe('zaehleMit', () => {
     assert.equal(a.abschluss(a.zaehleMit(t, new Map([['x', { kg: 80, wdh: 8 }]]), T0), T0).speicherbar, true);
   });
 });
+
+// ---------- Verlauf ----------
+describe('Verlauf', () => {
+  let nr = 0;
+  const neueId = (vorsilbe = '') => `${vorsilbe}neu${++nr}`;
+  test('wiederholen: gleiche Übungen und Satzarten, keine Werte, keine Notizen, neue Kennungen', () => {
+    const alt = starr(gut(a.beende(laufend([
+      uebung(BANK, [fertig('w', T0, { art: 'aufwaermen' }), fertig('b1')], { pauseSek: 180, notiz: 'eng' }), uebung(KNIE, [fertig('k1')]),
+    ], { name: 'Beine', notiz: 'müde' }), T0 + STD)).training);
+    const neu = a.wiederhole(alt, { neueId, jetzt: T0 + 48 * STD });
+    assert.deepEqual([neu.name, neu.notiz, neu.status, neu.start, neu.ende], ['Beine', '', 'laeuft', T0 + 48 * STD, null]);
+    assert.deepEqual(neu.uebungen.map((u) => [u.uebungId, u.pauseSek, u.notiz, u.saetze.map((s) => s.art).join()]), [[BANK, 180, '', 'aufwaermen,normal'], [KNIE, 90, '', 'normal']]);
+    const saetze = neu.uebungen.flatMap((u) => u.saetze);
+    assert.ok(saetze.every((s) => !s.fertig && s.kg === null && s.wdh === null && s.sek === null && s.fertigUm === null));
+    assert.equal(new Set([neu.id, alt.id, ...saetze.map((s) => s.id), 'w', 'b1', 'k1']).size, 8);
+  });
+  test('unvollständige Sätze und Übungen ohne Satz bleiben draußen', () => {
+    const t = laufend([uebung(BANK, [fertig('b1'), offen('b2')]), uebung(KNIE, [offen('k1')])]);
+    assert.deepEqual(uebungIds(a.nurFertiges(t)), [BANK]);
+    assert.equal(satzIds(a.nurFertiges(t)), 'b1');
+  });
+});

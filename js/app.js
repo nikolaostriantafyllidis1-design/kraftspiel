@@ -4,15 +4,17 @@ import { speicher } from './speicher.js'
 import { zeigeDauer, zeigeOffline } from './ansichten/mehr.js'
 import { trainingsansicht } from './ansichten/training.js'
 import { uebungswahl } from './ansichten/uebungswahl.js'
+import { verlaufsansicht } from './ansichten/verlauf.js'
 
 const reiter = [...document.querySelectorAll('nav a')]
 const bereiche = [...document.querySelectorAll('main > section')]
 
 const uebungen = uebungswahl({
-  beiWahl(id) {
-    training.nimmUebungAuf(id)
-    // Ersetzt die Liste im Verlauf, damit „Zurück“ nicht wieder dorthin führt.
-    location.replace('#training')
+  beiWahl(id, wofuer) {
+    const ziel = wofuer === 'verlauf' ? verlauf : training
+    ziel.nimmUebungAuf(id)
+    // Ersetzt die Liste in der Zurück-Taste, damit sie nicht wieder dorthin führt.
+    location.replace(wofuer === 'verlauf' ? verlauf.zurueckZu() : '#training')
   },
 })
 const training = trainingsansicht({
@@ -24,12 +26,19 @@ const training = trainingsansicht({
     uebungen.lade()
   },
 })
+const verlauf = verlaufsansicht({
+  findeUebung: uebungen.finde,
+  starte: training.starte,
+  waehleUebung(id) { location.hash = `#verlauf-uebung/${encodeURIComponent(id)}` },
+  beiAenderung: () => uebungen.lade(),
+})
 
 // Der Bereich steht in der Adresse. So bleibt er beim Neuladen und beim Zurückgehen stehen.
 // Unterseiten nennen in `data-reiter` den Reiter, zu dem sie gehören.
 function zeigeBereich() {
   uebungen.stelleEin(location.hash)
-  const ziel = location.hash === '#uebung-dazu' ? '#uebungen' : location.hash
+  const [seite] = location.hash.split('/')
+  const ziel = ['#uebung-dazu', '#verlauf-uebung'].includes(seite) ? '#uebungen' : seite
   const gewaehlt = bereiche.find((b) => `#${b.id}` === ziel) ?? bereiche[0]
   for (const b of bereiche) b.hidden = b !== gewaehlt
   for (const r of reiter) {
@@ -38,7 +47,10 @@ function zeigeBereich() {
   }
   scrollTo(0, 0)
   if (gewaehlt.dataset.reiter === 'training' || gewaehlt.id === 'training') training.auffrischen()
-  if (geladen) nurImTraining()
+  if (geladen) {
+    nurImTraining()
+    verlauf.zeige(location.hash)
+  }
 }
 
 // Diese Seiten gehören zu einem Training. Nach dem Neuladen, mit „Zurück“ oder im zweiten Fenster
@@ -46,7 +58,8 @@ function zeigeBereich() {
 let geladen = false
 let darfSchreiben = false
 function nurImTraining() {
-  const gebraucht = uebungen.waehltAus() || ['#ordnen', '#einstellen', '#beenden', '#verwerfen'].includes(location.hash)
+  if (uebungen.waehltAus() === 'verlauf' && !(darfSchreiben && verlauf.zurueckZu() !== '#verlauf')) return location.replace(location.hash.replace('-uebung/', '-training/'))
+  const gebraucht = uebungen.waehltAus() === 'training' || ['#ordnen', '#einstellen', '#beenden', '#verwerfen'].includes(location.hash)
   if (gebraucht && !(darfSchreiben && training.laeuft())) location.replace('#training')
 }
 addEventListener('hashchange', () => {
@@ -71,11 +84,13 @@ const meldung = fassungMelden({
 const fenster = document.querySelector('#fenster')
 async function ladeAlles(darf) {
   darfSchreiben = darf
-  for (const teil of document.querySelectorAll('#kein-training, #vergessen, #laufendes')) teil.inert = !darfSchreiben
+  for (const teil of document.querySelectorAll('#kein-training, #vergessen, #laufendes, #vt-inhalt, #vl-ja')) teil.inert = !darfSchreiben
   await uebungen.lade() // zuerst, das Training braucht die Namen eigener Übungen
   await training.lade(darf)
   geladen = true
+  verlauf.vergiss()
   nurImTraining()
+  verlauf.zeige(location.hash)
 }
 const hinweis = document.createElement('span')
 hinweis.textContent = 'Die App ist schon in einem anderen Fenster offen. Hier kannst du nur nachsehen.'

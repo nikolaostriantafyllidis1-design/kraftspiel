@@ -55,7 +55,7 @@ function neueFassung(stand) {
   for (const pfad of ['index.html', 'js/app.js']) {
     const inhalt = readFileSync(join(APP, pfad), 'utf8');
     writeFileSync(join(kopie, pfad), pfad === 'index.html'
-      ? ersetze(inhalt, '>Training</h1>', `>Stand ${stand}</h1>`)
+      ? ersetze(inhalt, 'id="titel-training">Training<', `id="titel-training">Stand ${stand}<`)
       : `${ersetze(inhalt, 'fassungMelden({', 'window.probeMeldung = fassungMelden({')}\ndocument.body.dataset.skript = '${stand}';\n`);
   }
   return schreiben(kopie).fassung;
@@ -593,7 +593,7 @@ try {
     assert.deepEqual([rest.length, t.name, t.status, t.uebungen.length], [0, 'Brust <b>', 'fertig', 1]);
     assert.deepEqual(t.uebungen[0].saetze.map((s) => [s.kg, s.wdh, s.fertig, s.fertigUm <= t.ende]), [[80, 8, true, true], [80, 7, true, true]]);
     await seite.click('nav >> text=Verlauf');
-    assert.match(await seite.textContent('#verlauf-text'), /1 Training ist gespeichert/);
+    await wartetBis(async () => await seite.locator('#verlauf-liste b').allTextContents().then((n) => n.join()) === 'Brust <b>');
     await seite.click('nav >> text=Training');
     await seite.waitForTimeout(550); // Schutz vor dem Doppeltipp abwarten
     // Die Übung steht beim nächsten Mal vorn in der Liste.
@@ -929,7 +929,236 @@ try {
     await seite.waitForSelector('.pausenuhr[data-zustand="laeuft"]');
   });
 
+  // --- Verlauf --------------------------------------------------------------------
+  // Legt fertige Trainings direkt im Speicher ab: [Name, Tage her, [[Übung, [[Art, kg, Wdh., Sek.]…]]…]]
+  const legeAb = (liste) => seite.evaluate(async (alle) => {
+    const { speicher, neueId } = await import(new URL('js/speicher.js', document.baseURI));
+    for (const [name, tage, uebungen] of alle) {
+      const start = new Date(2026, 5, 20, 18, 0).getTime() - tage * 86400000;
+      const t = { id: neueId(), name, planId: null, start, ende: null, status: 'laeuft', notiz: '', uebungen: uebungen.map(([uebungId, saetze]) => ({
+        uebungId, pauseSek: null, notiz: '', saetze: saetze.map(([art, kg, wdh, sek = null]) => ({ id: neueId(), art, kg, wdh, sek, fertig: true, fertigUm: start + 1000 })) })) };
+      await speicher.starteTraining(t);
+      await speicher.beendeTraining({ ...t, ende: start + 45 * 60000, status: 'fertig' });
+    }
+  }, liste);
+  const BANK = 'bankdruecken-langhantel';
+  const zweiTrainings = async () => {
+    await raeumeAuf();
+    await legeAb([['Oberkörper', 7, [[BANK, [['aufwaermen', 40, 10], ['normal', 80, 8], ['normal', 80, 7]]], ['klimmzuege-obergriff', [['normal', null, 8]]]]],
+      ['Beine <i>', 9, [['unterarmstuetz', [['normal', null, null, 45]]]]]]);
+    await seite.click('nav >> text=Verlauf');
+    await seite.waitForSelector('#verlauf-liste a');
+  };
+  const oeffneTraining = async (name) => { await seite.locator('#verlauf-liste a').filter({ hasText: name }).click(); await seite.waitForSelector('#verlauf-training:not([hidden]) .vt-satz input'); };
+  const alsWerte = async (name) => (await fertige()).find((t) => t.name === name)?.uebungen.map((u) => u.saetze.map((s) => [s.art[0], s.kg, s.wdh, s.sek].join('/')).join(' '));
+  const eingabe = (name) => seite.locator(`#vt-uebungen [aria-label="${name}"]`).first();
+
+  await schritt('Verlauf: Liste, Einzelansicht, Neuladen, Zurück, Zahl ändern wirkt auf „Letztes Mal“', async () => {
+    await zweiTrainings();
+    assert.deepEqual(await seite.locator('#verlauf-liste b').allTextContents(), ['Oberkörper', 'Beine <i>']);
+    assert.match(await seite.locator('#verlauf-liste span').first().textContent(), /Sa\., 13\. Juni 2026 · 45 Min\. · 4 Sätze/);
+    await bild('v1-liste');
+    await oeffneTraining('Oberkörper');
+    assert.equal(await seite.textContent('nav [aria-current]'), 'Verlauf');
+    assert.equal(await seite.textContent('#titel-vt'), 'Oberkörper');
+    await bild('v2-einzel');
+    await seite.reload();
+    await seite.waitForSelector('#verlauf-training:not([hidden]) .vt-satz input');
+    await eingabe('Satz 1, Gewicht').fill('82,5');
+    await wartetBis(async () => (await alsWerte('Oberkörper'))[0] === 'a/40/10/ n/82.5/8/ n/80/7/');
+    // Ungültiges und Leeres wird abgelehnt, der alte Wert bleibt.
+    for (const falsch of ['abc', '']) {
+      await eingabe('Satz 2, Wiederholungen').fill(falsch);
+      await eingabe('Satz 2, Wiederholungen').blur();
+      assert.match(await seite.locator('.vt-klage:not(:empty)').textContent(), /Gespeichert bleibt 7/);
+    }
+    // Beim Tippen war schon ein Zwischenwert gespeichert, am Ende steht Unsinn: Es gilt wieder der alte.
+    await eingabe('Satz 2, Wiederholungen').fill('5');
+    await wartetBis(async () => (await alsWerte('Oberkörper'))[0].endsWith('n/80/5/'));
+    await eingabe('Satz 2, Wiederholungen').fill('5x');
+    await eingabe('Satz 2, Wiederholungen').blur();
+    await wartetBis(async () => (await alsWerte('Oberkörper'))[0] === 'a/40/10/ n/82.5/8/ n/80/7/');
+    await seite.goBack();
+    await seite.waitForSelector('#verlauf:not([hidden])');
+    await seite.click('nav >> text=Training');
+    await beginne();
+    await nimm(BANK);
+    await kachel(1).click();
+    assert.equal(await seite.textContent('.lauf .alt'), 'Letztes Mal 82,5 × 8');
+  });
+
+  await schritt('Verlauf: Satz und Übung nachtragen, Aufwärmsatz, löschen und zurückholen, letzter Satz bleibt', async () => {
+    await zweiTrainings();
+    await oeffneTraining('Oberkörper');
+    await seite.click('[aria-label="Satz bei Bankdrücken nachtragen"]');
+    await wartetBis(async () => (await alsWerte('Oberkörper'))[0].endsWith('n/80/7/ n/80/7/'));
+    await eingabe('Satz 3, Wiederholungen').fill('5');
+    await seite.click('[aria-label="Aufwärmsatz, wieder normal"]');
+    await wartetBis(async () => (await alsWerte('Oberkörper'))[0] === 'n/40/10/ n/80/8/ n/80/7/ n/80/5/');
+
+    await seite.click('#vt-uebung-dazu');
+    await istDa('uebungen');
+    assert.equal(await seite.textContent('nav [aria-current]'), 'Verlauf');
+    await seite.fill('#suchtext', 'kniebeuge');
+    await seite.click('#treffer [data-id="kniebeuge-langhantel"]');
+    await istDa('verlauf-training');
+    const knie = seite.locator('[data-uebung="kniebeuge-langhantel"]');
+    await knie.locator('input').first().fill('100');
+    assert.match(await knie.locator('.vt-klage').textContent(), /Noch nicht gespeichert/);
+    // Eine andere Änderung speichert den halben Satz nicht heimlich mit.
+    await eingabe('Satz 1, Wiederholungen').fill('11');
+    await wartetBis(async () => (await alsWerte('Oberkörper'))[0].startsWith('n/40/11/'));
+    assert.equal((await alsWerte('Oberkörper')).length, 2);
+    await knie.locator('input').first().focus();
+    await bild('v3-nachtragen');
+    await knie.locator('input').last().fill('5');
+    await wartetBis(async () => (await alsWerte('Oberkörper'))[2] === 'n/100/5/');
+    assert.equal(await knie.locator('.vt-klage').textContent(), '');
+
+    const vorher = await alsWerte('Oberkörper');
+    await seite.waitForTimeout(550);
+    await seite.click('[aria-label="Satz 2 löschen"]');
+    await seite.waitForTimeout(550);
+    await seite.click('[aria-label="Bankdrücken löschen"]');
+    await wartetBis(async () => (await alsWerte('Oberkörper')).length === 2);
+    await bild('v4-geloescht');
+    await seite.click('#vt-hinweis button');
+    await seite.click('#vt-hinweis button');
+    await wartetBis(async () => JSON.stringify(await alsWerte('Oberkörper')) === JSON.stringify(vorher));
+
+    await seite.click('#verlauf-training .zurueck');
+    await oeffneTraining('Beine');
+    await seite.waitForTimeout(550);
+    await seite.click('[aria-label="Satz 1 löschen"]');
+    assert.match(await seite.textContent('#vt-hinweis'), /letzte Satz/);
+    assert.deepEqual(await alsWerte('Beine <i>'), ['n///45']);
+  });
+
+  await schritt('Verlauf: Name und Zeit ändern, Unmögliches ablehnen, Liste sortiert sich neu', async () => {
+    await zweiTrainings();
+    await oeffneTraining('Beine');
+    await seite.click('#vt-inhalt summary');
+    await bild('v5-name-zeit');
+    await seite.fill('#vt-name', 'Bauch');
+    await seite.fill('#vt-ende', '2026-06-01T10:00');
+    await seite.locator('#vt-ende').blur();
+    assert.match(await seite.textContent('#vt-zeit-klage'), /vor dem Beginn/);
+    await seite.fill('#vt-ende', '2026-06-18T19:30');
+    await seite.fill('#vt-beginn', '2026-06-18T18:20');
+    await seite.locator('#vt-beginn').blur();
+    assert.equal(await seite.textContent('#vt-zeit-klage'), '');
+    assert.match(await seite.textContent('#vt-summe'), /^1 Std\. 10 Min\., 1 Satz$/);
+    await wartetBis(async () => (await fertige())[0].name === 'Bauch');
+    await seite.click('#verlauf-training .zurueck');
+    await wartetBis(async () => (await seite.locator('#verlauf-liste b').allTextContents()).join() === 'Bauch,Oberkörper');
+  });
+
+  await schritt('Verlauf: Wiederholen startet dieselben Übungen, nicht neben einem laufenden Training', async () => {
+    await zweiTrainings();
+    await oeffneTraining('Oberkörper');
+    await seite.click('#vt-wiederholen');
+    await seite.waitForSelector('#training:not([hidden]) .lauf');
+    const neu = await laufendes();
+    assert.equal(neu.name, 'Oberkörper');
+    assert.deepEqual(neu.uebungen.map((u) => u.saetze.map((s) => s.art[0]).join('')), ['ann', 'n']);
+    assert.equal(await grau('kg'), '40');
+    await hake();
+    assert.equal(await uhrStand(), 'laeuft');
+    await seite.click('nav >> text=Verlauf');
+    await oeffneTraining('Beine');
+    await seite.click('#vt-wiederholen');
+    await wartetBis(async () => /läuft schon/.test(await seite.textContent('#vt-fehler')));
+    assert.equal((await laufendes()).id, neu.id);
+  });
+
+  await schritt('Verlauf: Löschen erst nach Rückfrage, Speicherfehler, unbekannte Übung und Adresse', async () => {
+    await zweiTrainings();
+    await oeffneTraining('Oberkörper');
+    await seite.click('#vt-loeschen');
+    await istDa('verlauf-loeschen');
+    await wartetBis(async () => /Oberkörper.*4 Sätze/.test(await seite.textContent('#vl-text')));
+    await seite.evaluate(() => document.querySelector('#vl-ja').click());
+    await seite.waitForTimeout(550);
+    assert.equal((await fertige()).length, 2);
+    await bild('v6-loeschen');
+    await seite.click('#vl-nein');
+    await seite.waitForSelector('#verlauf-training:not([hidden]) .vt-satz input');
+    await seite.click('#vt-loeschen');
+    await istDa('verlauf-loeschen');
+    await seite.waitForTimeout(600);
+    await seite.click('#vl-ja');
+    await wartetBis(async () => (await seite.locator('#verlauf-liste b').allTextContents()).join() === 'Beine <i>');
+    assert.equal(await seite.textContent('#verlauf-hinweis'), 'Oberkörper gelöscht.');
+    await seite.goBack();
+    await seite.waitForTimeout(200);
+    assert.equal(await seite.isVisible('#titel-vl'), false);
+
+    await raeumeAuf();
+    await legeAb([['Alt', 1, [['gibt-es-nicht', [['normal', 50, 5]]]]]]);
+    await seite.click('nav >> text=Verlauf');
+    await oeffneTraining('Alt');
+    assert.equal(await seite.textContent('.vt-uebung h2'), 'Unbekannte Übung');
+    await seite.evaluate(async () => {
+      const { speicher } = await import(new URL('js/speicher.js', document.baseURI));
+      window.echt = speicher.aendereFertiges;
+      speicher.aendereFertiges = async () => { throw new Error('Der Speicher auf dem Handy ist voll.'); };
+    });
+    await eingabe('Satz 1, Gewicht').fill('60');
+    await wartetBis(async () => /Nicht gespeichert.*voll/.test(await seite.textContent('#vt-fehler')));
+    await seite.goto(`http://127.0.0.1:${port}${UNTERORDNER}#verlauf-training/%E0%A4%A`);
+    await seite.waitForSelector('#verlauf:not([hidden])');
+  });
+
+  await schritt('Verlauf: zweites Fenster ändert nichts und liest nach der Übernahme frisch', async () => {
+    await zweiTrainings();
+    await oeffneTraining('Oberkörper');
+    const zweite = await oeffne(await seite.evaluate(() => location.hash));
+    await zweite.waitForSelector('#fenster button');
+    await zweite.waitForSelector('.vt-satz input', { state: 'attached' });
+    assert.equal(await zweite.evaluate(() => document.querySelector('#vt-inhalt').inert), true);
+    await eingabe('Satz 1, Gewicht').fill('90');
+    await wartetBis(async () => (await alsWerte('Oberkörper'))[0].includes('n/90/8/'));
+    await zweite.click('#fenster button');
+    await zweite.waitForFunction(() => document.querySelector('#vt-uebungen [aria-label="Satz 1, Gewicht"]')?.value === '90');
+    await zweite.fill('#vt-uebungen [aria-label="Satz 2, Gewicht"]', '91');
+    await zweite.waitForTimeout(200);
+    await zweite.close();
+    await seite.waitForFunction(() => document.querySelector('#vt-uebungen [aria-label="Satz 2, Gewicht"]')?.value === '91');
+  });
+
+  await schritt('Verlauf bei 320 bis 430 px: kein Querlauf, Tippflächen ab 48 px', async () => {
+    const fehler = [];
+    for (const [breite, hoehe] of [[320, 568], [375, 667], [430, 932]]) {
+      await seite.setViewportSize({ width: breite, height: hoehe });
+      await raeumeAuf();
+      await legeAb([['Ein ziemlich langer Name für ein Training', 2, [['ueberkopf-trizepsdruecken-kurzhantel', [['aufwaermen', 102.25, 100], ['normal', 102.25, 12]]], ['klimmzuege-obergriff', [['normal', 5, 8]]], ['unterarmstuetz', [['normal', null, null, 3600]]]]]]);
+      await seite.click('nav >> text=Verlauf');
+      await seite.waitForSelector('#verlauf-liste a');
+      const pruefe = async (name) => {
+        const m = await masse(seite);
+        if (m.quer > 0 || m.tipp < 48) fehler.push(`${breite} ${name}: ${JSON.stringify(m)}`);
+        await bild(`v7-${breite}-${name}`);
+      };
+      await pruefe('liste');
+      await seite.click('#verlauf-liste a');
+      await seite.waitForSelector('.vt-satz input');
+      await seite.evaluate(() => { document.querySelector('#vt-inhalt details').open = true; });
+      await eingabe('Satz 1, Gewicht').fill('x');
+      await eingabe('Satz 1, Gewicht').blur();
+      await pruefe('einzel');
+      const eng = await seite.evaluate(() => [...document.querySelectorAll('.vt-satz input')].filter((e) => e.scrollWidth > e.clientWidth).map((e) => e.value));
+      if (eng.length) fehler.push(`${breite}: abgeschnitten ${eng}`);
+      await seite.click('#vt-loeschen'); await istDa('verlauf-loeschen');
+      await pruefe('loeschen');
+    }
+    await seite.setViewportSize({ width: 375, height: 700 });
+    await raeumeAuf();
+    assert.deepEqual(fehler, []);
+  });
+
   await schritt('Zweites Fenster: Beenden, Verwerfen und Ordnen sind dort nicht offen', async () => {
+    await raeumeAuf();
+    await beginne();
     for (const ziel of ['#beenden', '#verwerfen', '#ordnen', '#einstellen']) {
       const zweite = await oeffne(ziel);
       await zweite.waitForSelector('#fenster button');
@@ -1029,6 +1258,7 @@ try {
     assert.deepEqual(fehler, []);
   });
 
+  if (process.env.NUR && process.env.TEIL !== 'geruest') await raeumeAuf(); // Übersprungene Schritte räumen nicht auf.
   teil = 'geruest';
   await schritt('Browser zu, Server aus, Browser neu: App startet', async () => {
     await browser.close();

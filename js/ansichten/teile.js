@@ -24,6 +24,8 @@ export function satzName(saetze, stelle) {
   return nr === 'W' ? 'Aufwärmsatz' : `Satz ${nr}`
 }
 
+export const alsHtmlZeit = (ms) => new Date(ms - new Date(ms).getTimezoneOffset() * 60000).toISOString().slice(0, 16)
+
 export const saetzeText = (zahl) => `${zahl} ${zahl === 1 ? 'Satz' : 'Sätze'}`
 
 export function dauerText(ms) {

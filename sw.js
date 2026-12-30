@@ -1,20 +1,23 @@
 // Offline-Speicher der App. Liegt im Wurzelordner der App und gilt nur für diesen Ordner.
 
 // <fassung> Dieser Block kommt aus werkzeug/fassung.mjs, nicht von Hand ändern.
-const FASSUNG = '9a25febd3303';
+const FASSUNG = '982ab8714220';
 const DATEIEN = [
   'app.webmanifest',
   'css/app.css',
   'css/training.css',
+  'css/verlauf.css',
   'index.html',
   'js/ablauf-regeln.js',
   'js/ansichten/abschluss.js',
   'js/ansichten/einstellen.js',
+  'js/ansichten/felder.js',
   'js/ansichten/mehr.js',
   'js/ansichten/ordnen.js',
   'js/ansichten/teile.js',
   'js/ansichten/training.js',
   'js/ansichten/uebungswahl.js',
+  'js/ansichten/verlauf.js',
   'js/app.js',
   'js/fassung-melden.js',
   'js/pausenuhr.js',

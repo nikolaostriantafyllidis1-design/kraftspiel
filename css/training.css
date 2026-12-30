@@ -95,10 +95,10 @@ html:has(#beenden:not([hidden])) { scroll-padding-bottom: 160px }
 .ordnung span { color: var(--leise); font-size: 15px }
 .ordnung button { height: 48px; font-size: 21px }
 .ordnung button:disabled { opacity: .3; cursor: default }
-#ordnen-hinweis { position: sticky; bottom: calc(68px + env(safe-area-inset-bottom)); margin-top: auto; padding: 8px 16px; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; column-gap: 16px; border-radius: 10px; background: var(--text); color: var(--grund); font-weight: 600 }
-#ordnen-hinweis:empty { display: none }
-#ordnen-hinweis button { min-height: 48px; text-align: left; text-decoration: underline; text-underline-offset: 4px }
-#ordnen-hinweis :focus-visible { outline-color: var(--grund) }
+.rueckgaengig { position: sticky; bottom: calc(68px + env(safe-area-inset-bottom)); margin-top: auto; padding: 8px 16px; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; column-gap: 16px; border-radius: 10px; background: var(--text); color: var(--grund); font-weight: 600 }
+.rueckgaengig:empty { display: none }
+.rueckgaengig button { min-height: 48px; text-align: left; text-decoration: underline; text-underline-offset: 4px }
+.rueckgaengig :focus-visible { outline-color: var(--grund) }
 
 /* --- Pause ------------------------------------------------------------------- */
 /* Uhr und Einstellung teilen sich denselben Platz. So verdeckt nichts die Zeile, und beim Start springt nichts. */

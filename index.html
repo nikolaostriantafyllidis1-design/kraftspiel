@@ -16,6 +16,7 @@
 <link rel="apple-touch-icon" href="symbole/symbol-180.png">
 <link rel="stylesheet" href="css/app.css">
 <link rel="stylesheet" href="css/training.css">
+<link rel="stylesheet" href="css/verlauf.css">
 <script type="module" src="js/app.js"></script>
 </head>
 <body>
@@ -50,7 +51,7 @@
     <ul class="ordnung" id="ordnen-saetze"></ul>
     <h2>Übungen</h2>
     <ul class="ordnung" id="ordnen-uebungen"></ul>
-    <div id="ordnen-hinweis" role="status"></div>
+    <div id="ordnen-hinweis" class="rueckgaengig" role="status"></div>
   </section>
   <section id="einstellen" data-reiter="training" aria-labelledby="titel-einstellen" hidden>
     <a class="zurueck" href="#training">‹ Training</a>
@@ -99,7 +100,40 @@
   </section>
   <section id="verlauf" aria-labelledby="titel-verlauf" hidden>
     <h1 id="titel-verlauf">Verlauf</h1>
+    <p id="verlauf-hinweis" role="status"></p>
     <p id="verlauf-text">Noch kein Training. Dein erstes steht hier, sobald du es beendet hast.</p>
+    <ul class="liste" id="verlauf-liste" hidden></ul>
+  </section>
+  <section id="verlauf-training" data-reiter="verlauf" aria-labelledby="titel-vt" hidden>
+    <a class="zurueck" href="#verlauf">‹ Verlauf</a>
+    <h1 id="titel-vt">Training</h1>
+    <p id="vt-zeit"></p>
+    <p id="vt-summe"></p>
+    <p id="vt-fehler" role="alert"></p>
+    <div id="vt-inhalt">
+      <details class="felder">
+        <summary>Name und Zeit ändern</summary>
+        <label for="vt-name">Name</label>
+        <input id="vt-name" type="text" maxlength="60" autocomplete="off" enterkeyhint="done">
+        <label for="vt-beginn">Beginn</label>
+        <input id="vt-beginn" type="datetime-local">
+        <label for="vt-ende">Ende</label>
+        <input id="vt-ende" type="datetime-local">
+        <p id="vt-zeit-klage" class="vt-klage" role="alert"></p>
+      </details>
+      <div id="vt-uebungen"></div>
+      <button class="neben" id="vt-uebung-dazu" type="button">Übung nachtragen</button>
+      <button class="leise" id="vt-loeschen" type="button">Training löschen</button>
+      <div id="vt-hinweis" class="rueckgaengig" role="status"></div>
+      <button class="haupt" id="vt-wiederholen" type="button">Wiederholen</button>
+    </div>
+  </section>
+  <section id="verlauf-loeschen" data-reiter="verlauf" aria-labelledby="titel-vl" hidden>
+    <h1 id="titel-vl">Training löschen?</h1>
+    <p id="vl-text"></p>
+    <p id="vl-fehler" role="alert"></p>
+    <button class="neben" id="vl-ja" type="button">Ja, löschen</button>
+    <a class="haupt" id="vl-nein" href="#verlauf">Behalten</a>
   </section>
   <section id="mehr" aria-labelledby="titel-mehr" hidden>
     <h1 id="titel-mehr">Mehr</h1>

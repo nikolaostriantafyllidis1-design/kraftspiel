@@ -197,3 +197,24 @@ export function endeVon(training, jetzt, fortgesetztUm = null) {
   const ende = mussFragen(training, jetzt, fortgesetztUm) ? letzterHaken(training) ?? training.start : jetzt
   return Math.max(ende, training.start)
 }
+
+// --- Verlauf (Paket 10) ------------------------------------------------------
+// Gleiche Übungen, gleich viele Sätze je Satzart, aber keine Werte: Die grauen Vorschläge kommen vom letzten Mal.
+export function wiederhole(training, { neueId, jetzt }) {
+  return {
+    ...neuesTraining({ id: neueId(), jetzt, name: training.name }),
+    planId: training.planId ?? null,
+    uebungen: training.uebungen.map((u) => ({
+      uebungId: u.uebungId, pauseSek: u.pauseSek ?? null, notiz: '',
+      saetze: u.saetze.map((s) => ({ id: neueId('satz-'), art: s.art, kg: null, wdh: null, sek: null, fertig: false, fertigUm: null })),
+    })),
+  }
+}
+
+// Ein fertiges Training hat nur fertige Sätze. Was noch Zahlen braucht, wird nicht mitgespeichert.
+export const nurFertiges = (training) => ({
+  ...training,
+  uebungen: training.uebungen.map((u) => ({ ...u, saetze: u.saetze.filter((s) => s.fertig) })).filter((u) => u.saetze.length),
+})
+
+export const gesamtdauer = (training) => Math.max(0, training.ende - training.start)

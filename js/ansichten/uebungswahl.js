@@ -21,7 +21,8 @@ export function uebungswahl({ beiWahl }) {
   const namensfehler = feld('name-fehler')
   const speicherfehler = feld('speicherfehler')
   const hinweis = feld('ausgeblendet')
-  let auswahl = false // Tippen wählt die Übung fürs Training
+  let auswahl = '' // 'training' oder 'verlauf': Tippen wählt die Übung dafür
+  let zurueckZurListe = '' // Adresse der Auswahl aus dem Verlauf, samt Kennung des Trainings
   let eigene = []
   let zuletzt = []
   let gewaehlt = null // die eigene Übung, die gerade geändert wird
@@ -42,7 +43,7 @@ export function uebungswahl({ beiWahl }) {
       taste.type = 'button'
       taste.dataset.id = uebung.id
       taste.append(name, angaben)
-      taste.addEventListener('click', () => beiWahl(uebung.id))
+      taste.addEventListener('click', () => beiWahl(uebung.id, auswahl))
       li.append(taste)
     } else if (eigene.includes(uebung)) {
       // Nur eigene lassen sich ändern, darum sind nur sie antippbar.
@@ -74,18 +75,19 @@ export function uebungswahl({ beiWahl }) {
 
   // Die Adresse entscheidet, wofür die Liste da ist. So stimmt es auch nach dem Neuladen.
   function stelleEin(adresse) {
-    const jetzt = adresse === '#uebung-dazu' || (auswahl && adresse === '#uebung-neu')
+    const jetzt = adresse === '#uebung-dazu' ? 'training' : adresse.startsWith('#verlauf-uebung/') ? 'verlauf' : adresse === '#uebung-neu' ? auswahl : ''
+    if (auswahl === 'verlauf' || jetzt === 'verlauf') zurueckZurListe = jetzt === 'verlauf' && adresse !== '#uebung-neu' ? adresse : zurueckZurListe
     if (jetzt === auswahl) return
     auswahl = jetzt
     text.value = ''
     muskel.value = ''
     hinweis.textContent = ''
-    for (const id of ['uebungen', 'uebung-neu']) feld(id).dataset.reiter = auswahl ? 'training' : 'mehr'
+    for (const id of ['uebungen', 'uebung-neu']) feld(id).dataset.reiter = auswahl || 'mehr'
     feld('titel-uebungen').textContent = auswahl ? 'Übung hinzufügen' : 'Übungen'
     const raus = document.querySelector('#uebungen .zurueck')
-    raus.href = auswahl ? '#training' : '#mehr'
-    raus.textContent = auswahl ? '‹ Training' : '‹ Mehr'
-    document.querySelector('#uebung-neu .zurueck').href = auswahl ? '#uebung-dazu' : '#uebungen'
+    raus.href = { training: '#training', verlauf: zurueckZurListe.replace('-uebung/', '-training/') }[auswahl] ?? '#mehr'
+    raus.textContent = { training: '‹ Training', verlauf: '‹ Verlauf' }[auswahl] ?? '‹ Mehr'
+    document.querySelector('#uebung-neu .zurueck').href = { training: '#uebung-dazu', verlauf: zurueckZurListe }[auswahl] ?? '#uebungen'
     zeige()
   }
 
@@ -190,7 +192,7 @@ export function uebungswahl({ beiWahl }) {
       if (!alte) eigene.push(neue)
       hinweis.textContent = alte ? `„${alte.name}“ war ausgeblendet und ist wieder da.` : ''
       formular.reset()
-      if (auswahl) return beiWahl(neue.id)
+      if (auswahl) return beiWahl(neue.id, auswahl)
       text.value = sauber
       muskel.value = ''
       zeige()
