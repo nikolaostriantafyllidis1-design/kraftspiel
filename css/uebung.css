@@ -1,0 +1,39 @@
+/* Übungsliste und Seite einer Übung */
+#muskelwahl { display: grid; grid-template-columns: repeat(4, auto); gap: 8px 6px; margin: 12px 0 }
+@media (max-width: 350px) { #muskelwahl { display: flex; flex-wrap: wrap } #muskelwahl button { padding: 0 12px } }
+#muskelwahl button { min-width: 48px; min-height: 48px; border: 2px solid var(--rand); border-radius: 24px; font-size: 16px }
+#muskelwahl [aria-pressed="true"] { border-color: var(--taste); background: var(--taste); color: var(--aufTaste); font-weight: 600 }
+.ueber-liste { display: flex; justify-content: space-between; align-items: center; gap: 16px }
+.ueber-liste #trefferzahl { margin: 0; color: var(--leise) }
+#neu-oeffnen { flex: none; display: inline-flex; align-items: center; min-height: 48px; font-weight: 600; text-decoration: underline; text-underline-offset: 4px }
+
+/* Die Überschrift bleibt stehen, solange ihre Übungen zu sehen sind. */
+#treffer h2 { position: sticky; top: 0; z-index: 1; margin-top: 20px; padding: 8px 0; background: var(--grund); font-size: 21px; font-weight: 600; line-height: 1.25 }
+#treffer .mit-info { display: grid; grid-template-columns: minmax(0, 1fr) 56px }
+#treffer .mit-info button { padding-right: 8px }
+#treffer .info { display: grid; grid-template-columns: none; place-content: center; padding: 0 }
+#treffer .info::after, .lauf .zur-uebung h2::after { content: "i" / ""; display: inline-grid; place-content: center; width: 24px; height: 24px; border: 2px solid currentColor; border-radius: 50%; font-size: 15px; font-weight: 600; line-height: 1 }
+#treffer .info::after { grid-area: auto }
+.lauf .zur-uebung h2::after { width: 18px; height: 18px; margin-left: 8px; border-width: 1.5px; font-size: 12px; vertical-align: 2px; color: var(--leise) }
+
+#uebung-inhalt { flex: 1; display: flex; flex-direction: column }
+#titel-uebung { margin-bottom: 4px; overflow-wrap: anywhere }
+#uebung-inhalt .geraet { color: var(--leise) }
+#uebung-inhalt h2 { margin: 24px 0 8px; font-size: 21px; font-weight: 600; line-height: 1.25 }
+#uebung-inhalt ol, #uebung-inhalt ul:not(.legende) { padding-left: 24px }
+#uebung-inhalt li + li { margin-top: 8px }
+#uebung-inhalt .wirkung { margin-top: 16px; font-size: 19px }
+#uebung-inhalt .haupt { position: sticky; bottom: calc(68px + env(safe-area-inset-bottom)); min-height: 64px; margin-top: 24px; box-shadow: 0 8px 0 10px var(--grund) }
+
+.koerper { display: block; width: 100%; max-height: 270px; margin: 12px 0 }
+.umriss { fill: none; stroke: var(--rand); stroke-width: 1.4 }
+.ruhig { fill: #2b4038 }
+.haupt-muskel { fill: var(--text) }
+.hilfs-muskel { fill: url(#streifen); stroke: var(--text); stroke-width: .8 }
+.streifen { fill: var(--text) }
+.legende { padding: 0; list-style: none; color: var(--leise); font-size: 16px }
+.legende li { display: grid; grid-template-columns: 20px minmax(0, 1fr); column-gap: 10px; align-items: start }
+.legende li::before { content: "" / ""; grid-row: span 2; width: 20px; height: 20px; margin-top: 2px; border: 1.5px solid var(--text); border-radius: 5px }
+.legende .voll::before { background: var(--text) }
+.legende .halb::before { background: repeating-linear-gradient(45deg, var(--text) 0 2px, transparent 2px 5px) }
+.legende b { color: var(--text); font-weight: 600 }

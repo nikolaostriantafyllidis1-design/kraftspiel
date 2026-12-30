@@ -15,6 +15,16 @@ export const MUSKELN = {
   waden: 'Waden',
 }
 
+// So steht es auf den Tasten über der Liste: wenige Bereiche statt zwölf Muskeln.
+export const BEREICHE = {
+  brust: { name: 'Brust', helfend: 'Brust arbeitet mit', muskeln: ['brust'] },
+  ruecken: { name: 'Rücken', helfend: 'Rücken arbeitet mit', muskeln: ['ruecken'] },
+  schultern: { name: 'Schultern', helfend: 'Schultern arbeiten mit', muskeln: ['schultern'] },
+  arme: { name: 'Arme', helfend: 'Arme arbeiten mit', muskeln: ['bizeps', 'trizeps', 'unterarme'] },
+  bauch: { name: 'Bauch', helfend: 'Bauch arbeitet mit', muskeln: ['bauch'] },
+  beine: { name: 'Beine', helfend: 'Beine arbeiten mit', muskeln: ['beinvorderseite', 'beinrueckseite', 'gesaess', 'schenkelinnenseite', 'waden'] },
+}
+
 export const GERAETE = {
   langhantel: 'Langhantel',
   kurzhantel: 'Kurzhantel',

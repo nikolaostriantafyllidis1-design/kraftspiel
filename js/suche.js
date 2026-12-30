@@ -56,17 +56,18 @@ function bewerte(uebung, gesuchte, geraete) {
  * @param {object[]} uebungen { id, name, muskel, weitereMuskeln[], archiviert, suchworte[] }
  * @param {string} text Sucheingabe. Ohne Buchstaben und Ziffern gilt sie als leer.
  * @param {object} [wahl]
- * @param {string} [wahl.muskel] nur Übungen für diesen Muskel, leer = alle
+ * @param {string|string[]} [wahl.muskel] nur Übungen für diesen Muskel oder einen davon, leer = alle
  * @param {string[]} [wahl.zuletzt] IDs zuletzt benutzter Übungen, jüngste zuerst
  * @param {object} [wahl.geraete] Gerätenamen je Kennung, sie gelten wie Suchworte
  */
 export function suche(uebungen, text, { muskel, zuletzt = [], geraete = {} } = {}) {
   const gesuchte = woerter(text);
+  const muskeln = [muskel].flat().filter(Boolean);
   const treffer = [];
   for (const uebung of uebungen) {
     if (uebung.archiviert) continue;
-    const haupt = !muskel || uebung.muskel === muskel;
-    if (!haupt && !uebung.weitereMuskeln?.includes(muskel)) continue;
+    const haupt = !muskeln.length || muskeln.includes(uebung.muskel);
+    if (!haupt && !uebung.weitereMuskeln?.some((m) => muskeln.includes(m))) continue;
     const wertung = bewerte(uebung, gesuchte, geraete);
     if (!wertung) continue;
     const platz = zuletzt.indexOf(uebung.id);

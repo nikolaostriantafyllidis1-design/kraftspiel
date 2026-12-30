@@ -203,7 +203,8 @@ function zeigeTraining({
   nach.setAttribute('aria-label', 'Nächste Übung')
   const name = bau('h2')
   const geraet = bau('p')
-  const wahl = bau('div', { className: 'wahl' }, vor, bau('div', {}, name, geraet), nach)
+  const zurUebung = bau('a', { className: 'zur-uebung' }, name, geraet) // Tipp auf den Namen zeigt die Anleitung
+  const wahl = bau('div', { className: 'wahl' }, vor, zurUebung, nach)
   const kacheln = bau('div', { className: 'kacheln' })
   const artTaste = bau('button', { type: 'button', className: 'art' })
   const zeilen = Object.fromEntries(Object.keys(FELDER).map((feld) => [feld, baueZeile(feld)]))
@@ -523,6 +524,7 @@ function zeigeTraining({
     const satz = satzJetzt()
     const benannt = satzName(saetze, b)
     name.textContent = uebung.name
+    zurUebung.href = `#training-uebung/${encodeURIComponent(uebung.id)}`
     geraet.textContent = [GERAETE[uebung.geraet], `Übung ${a + 1} von ${training.uebungen.length}`].filter(Boolean).join(', ')
     vor.disabled = a === 0
     nach.disabled = a === training.uebungen.length - 1

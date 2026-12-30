@@ -177,10 +177,10 @@ try {
     const alle = (await treffer()).length;
     await seite.fill('#suchtext', 'bank');
     assert.equal((await treffer())[0], 'Bankdrücken');
-    await seite.selectOption('#suchmuskel', 'waden');
+    await seite.click('#muskelwahl >> text=Bauch');
     assert.deepEqual(await treffer(), []);
-    assert.match(await seite.textContent('#trefferzahl'), /„Waden“.*„Alle“/);
-    await seite.selectOption('#suchmuskel', '');
+    assert.match(await seite.textContent('#trefferzahl'), /„Bauch“.*„Alle“/);
+    await seite.click('#muskelwahl >> text=Alle');
 
     const boese = '<img src=x onerror=alert(1)>';
     await seite.fill('#suchtext', boese);
@@ -207,13 +207,17 @@ try {
     await seite.click('nav >> text=Training');
   });
 
-  await schritt('Eigene Übung umbenennen: nur eigene antippbar, gleiche Namen abgelehnt, bleibt nach Neuladen', async () => {
+  await schritt('Eigene Übung umbenennen: nur eigene änderbar, gleiche Namen abgelehnt, bleibt nach Neuladen', async () => {
     await seite.click('nav >> text=Mehr');
     await seite.click('#mehr >> text=Übungen');
-    await seite.fill('#suchtext', '');
-    assert.equal(await seite.locator('#treffer a').count(), 1);
+    await seite.fill('#suchtext', 'kniebeuge langhantel');
+    await seite.click('#treffer a');
+    await seite.waitForSelector('#uebung:not([hidden]) .wirkung');
+    assert.equal(await seite.locator('#uebung-aendern').count(), 0);
+    await seite.click('#uebung .zurueck');
     await seite.fill('#suchtext', 'img');
     await seite.click('#treffer a');
+    await seite.click('#uebung-aendern');
     assert.equal(await seite.inputValue('#neuer-name'), '<img src=x onerror=alert(1)>');
     assert.equal(await seite.textContent('nav [aria-current]'), 'Mehr');
     if (BILDER) await seite.screenshot({ path: join(BILDER, 'umbenennen.png') });
@@ -229,11 +233,14 @@ try {
     if (BILDER) await seite.screenshot({ path: join(BILDER, 'eigene.png') });
     // Dieselbe Übung darf ihren Namen behalten.
     await seite.click('#treffer a');
+    await seite.click('#uebung-aendern');
     await seite.click('#umbenennen .haupt');
     await seite.waitForSelector('#uebungen:not([hidden])', { timeout: 5000 });
     await seite.click('#treffer a');
+    await seite.click('#uebung-aendern');
     await seite.reload();
     await seite.waitForSelector('#uebungen:not([hidden])', { timeout: 5000 });
+    await seite.fill('#suchtext', 'Turm');
     await seite.waitForSelector('#treffer a', { timeout: 5000 });
     assert.equal(await seite.textContent('#treffer a b'), 'Rudern am Turm');
     await seite.click('nav >> text=Training');
@@ -244,6 +251,7 @@ try {
     const kennungen = () => seite.evaluate(async () => (await (await import(new URL('js/speicher.js', document.baseURI))).speicher.leseUebungen()).map((u) => [u.id, u.archiviert]));
     const blendeAus = async () => {
       await seite.click('#treffer a');
+      await seite.click('#uebung-aendern');
       await seite.click('#ausblenden');
       await seite.waitForSelector('#uebungen:not([hidden])', { timeout: 5000 });
     };
@@ -252,8 +260,11 @@ try {
     await seite.fill('#suchtext', 'Rudern am Turm');
     const vorher = await kennungen();
     await seite.click('#treffer a');
+    await seite.click('#uebung-aendern');
     if (BILDER) await seite.screenshot({ path: join(BILDER, 'aendern.png') });
     await seite.goBack();
+    await seite.goBack();
+    await seite.waitForSelector('#uebungen:not([hidden])', { timeout: 5000 });
     await blendeAus();
     assert.deepEqual(await namen(), []);
     assert.match(await seite.textContent('#ausgeblendet'), /„Rudern am Turm“ ist ausgeblendet/);
@@ -266,8 +277,8 @@ try {
     await blendeAus();
     await seite.reload();
     await seite.waitForTimeout(300);
-    assert.equal(await seite.locator('#treffer a').count(), 0);
     await seite.fill('#suchtext', 'Rudern am Turm');
+    assert.equal(await seite.locator('#treffer a').count(), 0);
     await seite.click('#neu-oeffnen');
     await seite.selectOption('#neu-muskel', 'brust');
     await seite.click('#neu button');
@@ -319,7 +330,7 @@ try {
     const s = await oeffne();
     for (const [breite, hoehe] of [[320, 568], [375, 667], [390, 844], [430, 932], [1280, 800]]) {
       await s.setViewportSize({ width: breite, height: hoehe });
-      for (const ziel of ['#training', '#verlauf', '#mehr', '#uebungen', '#uebung-neu', '#uebung-name', 'testseite.html']) {
+      for (const ziel of ['#training', '#verlauf', '#mehr', '#uebungen', '#uebung-neu', '#uebung-name', '#uebung/ueberkopf-trizepsdruecken-kurzhantel', 'testseite.html']) {
         await s.goto(`http://127.0.0.1:${port}${UNTERORDNER}${ziel}`);
         if (ziel.endsWith('html')) await s.waitForSelector('html[data-bereit]');
         const m = await masse(s);
@@ -334,6 +345,8 @@ try {
   // --- Training: Sätze eintragen ---------------------------------------------
   const laufendes = () => seite.evaluate(async () => (await import(new URL('js/speicher.js', document.baseURI))).speicher.leseLaufendes());
   // Gespeichert wird sofort, aber nicht im selben Augenblick.
+  const BANKID = 'bankdruecken-langhantel';
+  const beginneAufTraining = async () => { await seite.click('nav >> text=Training'); await beginne(); };
   const wartetBis = async (tun) => { for (let i = 0; i < 40; i++) { if (await tun()) return; await seite.waitForTimeout(50); } throw new Error(`Kam nicht: ${tun}`); };
   const satz = async (u, i) => (await laufendes()).uebungen[u].saetze[i];
   const zahl = (name) => seite.locator(`[data-feld="${name}"] input`);
@@ -930,6 +943,90 @@ try {
     await seite.waitForSelector('.pausenuhr[data-zustand="laeuft"]');
   });
 
+  // --- Übungsliste und Übungsseite ---------------------------------------------------
+  await schritt('Übungsliste: nach Muskeln gruppiert, Tasten für Bereiche, zuletzt benutzte oben, Stelle bleibt', async () => {
+    await raeumeAuf();
+    const gruppen = () => seite.locator('#treffer h2').allTextContents();
+    await seite.click('nav >> text=Mehr');
+    await seite.click('#mehr >> text=Übungen');
+    assert.deepEqual((await gruppen()).slice(0, 3), ['Brust', 'Rücken', 'Schultern']);
+    assert.equal((await gruppen()).length, 12);
+    await bild('l1-liste');
+    await seite.click('#muskelwahl >> text=Arme');
+    assert.deepEqual(await gruppen(), ['Bizeps', 'Trizeps', 'Unterarme', 'Arme arbeiten mit']);
+    assert.equal(await seite.getAttribute('#muskelwahl [value="arme"]', 'aria-pressed'), 'true');
+    await bild('l2-arme');
+    await seite.fill('#suchtext', 'curl');
+    assert.deepEqual(await gruppen(), []);
+    await seite.fill('#suchtext', '');
+    await seite.click('#muskelwahl >> text=Alle');
+    const ziel = seite.locator('#treffer a[href="#uebung/beinpresse-maschine"]');
+    await ziel.scrollIntoViewIfNeeded();
+    const stelle = await seite.evaluate(() => scrollY);
+    assert.ok(stelle > 500);
+    await ziel.click();
+    await istDa('uebung');
+    assert.equal(await seite.evaluate(() => scrollY), 0);
+    await seite.click('#uebung .zurueck');
+    await istDa('uebungen');
+    assert.ok(Math.abs(await seite.evaluate(() => scrollY) - stelle) < 5);
+
+    await beginneAufTraining();
+    await nimm(BANKID); await trage('80', '8'); await hake(); await beende();
+    await seite.click('nav >> text=Mehr');
+    await seite.click('#mehr >> text=Übungen');
+    await wartetBis(async () => (await gruppen())[0] === 'Zuletzt benutzt');
+    assert.equal(await seite.locator('#treffer ul').first().locator('b').allTextContents().then((n) => n.join()), 'Bankdrücken');
+    assert.match(await seite.textContent('#trefferzahl'), /^8\d Übungen$/); // doppelt gezeigt, einmal gezählt
+  });
+
+  await schritt('Übungsseite: Muskeln, Zeichnung, Anleitung, im Training und beim Auswählen erreichbar', async () => {
+    await raeumeAuf();
+    await seite.goto(`http://127.0.0.1:${port}${UNTERORDNER}#uebung/bankdruecken-kurzhantel`);
+    await istDa('uebung');
+    assert.equal(await seite.textContent('#titel-uebung'), 'Kurzhantel-Bankdrücken');
+    assert.deepEqual(await seite.locator('.legende li').allTextContents(), ['Hauptmuskel: Brust', 'Hilft mit: Trizeps, Schultern']);
+    const muskeln = (klasse) => seite.evaluate((k) => [...new Set([...document.querySelectorAll(`.koerper .${k}`)].map((p) => p.dataset.muskel))].sort().join(), klasse);
+    assert.deepEqual([await muskeln('haupt-muskel'), await muskeln('hilfs-muskel')], ['brust', 'schultern,trizeps']);
+    assert.equal(await seite.locator('#uebung-inhalt ol li').count(), 3);
+    assert.match(await seite.textContent('#uebung-inhalt'), /Gewicht einer Hantel/);
+    assert.equal(await seite.locator('#uebung-nehmen').count(), 0);
+    if (BILDER) await seite.screenshot({ path: join(BILDER, 'l3-seite.png'), fullPage: true });
+    await seite.reload();
+    await seite.waitForSelector('#uebung:not([hidden]) .koerper');
+
+    await beginneAufTraining();
+    await seite.locator('.lauf button').filter({ hasText: 'Übung hinzufügen', visible: true }).click();
+    await istDa('uebungen');
+    await bild('l4-auswahl');
+    await seite.click('[aria-label="Butterfly ansehen"]');
+    await istDa('uebung');
+    assert.equal((await laufendes()).uebungen.length, 0); // Ansehen nimmt nichts auf
+    assert.equal(await seite.textContent('nav [aria-current]'), 'Training');
+    await bild('l5-hinzufuegen');
+    await seite.click('#uebung .zurueck');
+    await istDa('uebungen');
+    assert.equal(await seite.textContent('#titel-uebungen'), 'Übung hinzufügen');
+    await seite.click('[aria-label="Butterfly ansehen"]');
+    await seite.click('#uebung-nehmen');
+    await istDa('training');
+    assert.equal(await seite.textContent('.lauf h2'), 'Butterfly');
+    await zahl('kg').fill('45');
+    await bild('l6-training');
+    await seite.click('.zur-uebung');
+    await istDa('uebung');
+    assert.equal(await seite.textContent('#titel-uebung'), 'Butterfly');
+    assert.equal(await seite.textContent('nav [aria-current]'), 'Training');
+    assert.equal(await seite.locator('#uebung-nehmen').count(), 0);
+    await seite.click('#uebung .zurueck');
+    await istDa('training');
+    assert.equal(await zahl('kg').inputValue(), '45');
+    for (const falsch of ['gibt-es-nicht', '%E0%A4%A']) {
+      await seite.goto(`http://127.0.0.1:${port}${UNTERORDNER}#uebung/${falsch}`);
+      await wartetBis(async () => /gibt es nicht/.test(await seite.textContent('#uebung-inhalt')));
+    }
+  });
+
   // --- Verlauf --------------------------------------------------------------------
   // Legt fertige Trainings direkt im Speicher ab: [Name, Tage her, [[Übung, [[Art, kg, Wdh., Sek.]…]]…]]
   const legeAb = (liste) => seite.evaluate(async (alle) => {
@@ -1016,12 +1113,30 @@ try {
     await wartetBis(async () => (await alsWerte('Oberkörper'))[2] === 'n/100/5/');
     assert.equal(await knie.locator('.vt-klage').textContent(), '');
 
+    // Auch über die Seite einer Übung und über „Eigene anlegen“ bleibt das Training offen.
+    await seite.click('#vt-uebung-dazu');
+    await istDa('uebungen');
+    await seite.click('[aria-label="Dips ansehen"]');
+    await seite.click('#uebung-nehmen');
+    await istDa('verlauf-training');
+    await seite.locator('[data-uebung="dips-barren"] input').last().fill('9');
+    await wartetBis(async () => (await alsWerte('Oberkörper'))[3] === 'n//9/');
+    await seite.click('#vt-uebung-dazu');
+    await seite.click('#neu-oeffnen');
+    await seite.fill('#neu-name', `Eigene ${Date.now()}`);
+    await seite.selectOption('#neu-muskel', 'brust');
+    await seite.click('#neu button');
+    await istDa('verlauf-training');
+    await seite.locator('.vt-uebung').last().locator('input').first().fill('30');
+    await seite.locator('.vt-uebung').last().locator('input').last().fill('12');
+    await wartetBis(async () => (await alsWerte('Oberkörper'))[4] === 'n/30/12/');
+
     const vorher = await alsWerte('Oberkörper');
     await seite.waitForTimeout(550);
     await seite.click('[aria-label="Satz 2 löschen"]');
     await seite.waitForTimeout(550);
     await seite.click('[aria-label="Bankdrücken löschen"]');
-    await wartetBis(async () => (await alsWerte('Oberkörper')).length === 2);
+    await wartetBis(async () => (await alsWerte('Oberkörper')).length === 4);
     await bild('v4-geloescht');
     await seite.click('#vt-hinweis button');
     await seite.click('#vt-hinweis button');
@@ -1205,6 +1320,8 @@ try {
     assert.equal(await seite.isVisible('#si-laeuft'), true);
     await bild('s1-seite');
     const alt = await allesVon(seite);
+    // Frühere Schritte können eigene Übungen hinterlassen haben.
+    const eigeneText = alt.uebungen.length === 1 ? '1 eigene Übung' : `${alt.uebungen.length} eigene Übungen`;
 
     let zweitgeraet;
     const geraet = await (zweitgeraet = await chromium.launch({ channel: 'msedge', headless: true })).newContext({ viewport: { width: 375, height: 700 }, locale: 'de-DE' });
@@ -1221,11 +1338,11 @@ try {
       const vorschau = await neu.textContent('#si-vorschau');
       assert.match(vorschau, /2 Trainings mit 5 Sätzen, 11\. Juni 2026 bis 13\. Juni 2026/);
       assert.match(vorschau, /laufendes Training/);
-      assert.match(vorschau, /Neu dazu kommen 3 Trainings und 1 eigene Übung/);
+      assert.ok(vorschau.includes(`Neu dazu kommen 3 Trainings und ${eigeneText}.`), vorschau);
       assert.equal((await allesVon(neu)).trainings.length, 0); // Erst ansehen, dann bestätigen
       if (process.argv[2]) await neu.screenshot({ path: `${process.argv[2]}/s2-vorschau.png` });
       await neu.click('#si-ja');
-      await neu.waitForFunction(() => /^Eingespielt: 3 Trainings und 1 eigene Übung/.test(document.querySelector('#si-hinweis').textContent));
+      await neu.waitForFunction((text) => document.querySelector('#si-hinweis').textContent === text, `Eingespielt: 3 Trainings und ${eigeneText}.`);
       assert.deepEqual(await allesVon(neu), alt);
       await neu.click('nav >> text=Training');
       await neu.waitForSelector('.lauf');

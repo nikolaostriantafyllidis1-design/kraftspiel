@@ -1,7 +1,9 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { suche } from '../js/suche.js'
-import { ARTEN, GERAETE, MUSKELN, UEBUNGEN } from '../js/uebungen.js'
+import { ARTEN, BEREICHE, GERAETE, MUSKELN, UEBUNGEN } from '../js/uebungen.js'
+import { ANLEITUNGEN } from '../js/anleitungen.js'
+import { GEZEICHNET } from '../js/ansichten/koerper.js'
 
 const einmalig = (werte) => assert.deepEqual(werte.filter((w, i) => werte.indexOf(w) !== i), [])
 const klein = (text) => text.toLowerCase()
@@ -128,4 +130,25 @@ wadenheben-stehend-maschine
 test('Keine vergebene ID ist verschwunden', () => {
   const da = new Set(UEBUNGEN.map((u) => u.id))
   assert.deepEqual(VERGEBEN.filter((id) => !da.has(id)), [])
+})
+
+test('Jede Übung hat eine Anleitung: was sie trainiert, drei Schritte, zwei Fehler', () => {
+  assert.deepEqual(Object.keys(ANLEITUNGEN).sort(), UEBUNGEN.map((u) => u.id).sort())
+  for (const [id, { wirkung, schritte, fehler }] of Object.entries(ANLEITUNGEN)) {
+    assert.deepEqual([schritte.length, fehler.length], [3, 2], id)
+    for (const text of [wirkung, ...schritte, ...fehler]) assert.match(text, /^[A-ZÄÖÜ].{9,170}\.$/, `${id}: ${text}`)
+  }
+})
+
+test('Jeder Muskel ist gezeichnet und gehört zu genau einem Bereich', () => {
+  assert.deepEqual([...GEZEICHNET].sort(), Object.keys(MUSKELN).sort())
+  assert.deepEqual(Object.values(BEREICHE).flatMap((b) => b.muskeln).sort(), Object.keys(MUSKELN).sort())
+})
+
+test('Mehrere Muskeln zugleich: Hauptmuskel vor Helfern', () => {
+  const arme = suche(UEBUNGEN, '', { muskel: BEREICHE.arme.muskeln })
+  const haupt = arme.map((u) => BEREICHE.arme.muskeln.includes(u.muskel))
+  assert.ok(haupt.includes(true) && haupt.includes(false))
+  assert.ok(haupt.lastIndexOf(true) < haupt.indexOf(false))
+  assert.ok(arme.every((u) => [u.muskel, ...u.weitereMuskeln].some((m) => BEREICHE.arme.muskeln.includes(m))))
 })

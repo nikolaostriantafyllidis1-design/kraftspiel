@@ -265,7 +265,8 @@ export function verlaufsansicht({ findeUebung, starte, waehleUebung, beiAenderun
   async function zeige(adresse) {
     const [bereich, kennung] = adresse.split('/')
     if (bereich !== '#verlauf-training' && bereich !== '#verlauf-loeschen') {
-      if (bereich !== '#verlauf-uebung') training = null
+      // Beim Nachtragen führt der Weg über die Liste, die Seite einer Übung oder „Eigene Übung“.
+      if (!['#verlauf-uebung', '#uebung', '#uebung-neu'].includes(bereich)) training = null
       if (bereich !== '#verlauf') feld('verlauf-hinweis').textContent = ''
       if (bereich !== '#verlauf') return
     }

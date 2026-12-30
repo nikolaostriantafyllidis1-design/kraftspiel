@@ -41,14 +41,14 @@ const sicherung = sicherungsansicht({ beiEingespielt: () => ladeAlles(true) })
 function zeigeBereich() {
   uebungen.stelleEin(location.hash)
   const [seite] = location.hash.split('/')
-  const ziel = ['#uebung-dazu', '#verlauf-uebung'].includes(seite) ? '#uebungen' : seite
+  const ziel = { '#uebung-dazu': '#uebungen', '#verlauf-uebung': '#uebungen', '#training-uebung': '#uebung' }[seite] ?? seite
   const gewaehlt = bereiche.find((b) => `#${b.id}` === ziel) ?? bereiche[0]
   for (const b of bereiche) b.hidden = b !== gewaehlt
   for (const r of reiter) {
     if (r.hash === `#${gewaehlt.dataset.reiter ?? gewaehlt.id}`) r.setAttribute('aria-current', 'page')
     else r.removeAttribute('aria-current')
   }
-  scrollTo(0, 0)
+  scrollTo(0, uebungen.nimmStelle(location.hash))
   if (gewaehlt.dataset.reiter === 'training' || gewaehlt.id === 'training') training.auffrischen()
   if (geladen) {
     nurImTraining()

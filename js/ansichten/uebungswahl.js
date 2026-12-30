@@ -2,7 +2,9 @@
 // Dieselbe Liste dient unter „Mehr“ zum Ansehen und im Training zum Auswählen.
 import { speicher } from '../speicher.js'
 import { suche } from '../suche.js'
-import { ARTEN, GERAETE, MUSKELN, UEBUNGEN } from '../uebungen.js'
+import { ARTEN, BEREICHE, GERAETE, MUSKELN, UEBUNGEN } from '../uebungen.js'
+import { bau } from './teile.js'
+import { zeigeUebung } from './uebungsseite.js'
 
 const feld = (id) => document.getElementById(id)
 const gleich = (a, b) => a.localeCompare(b, 'de', { sensitivity: 'accent' }) === 0
@@ -13,7 +15,6 @@ function fuelle(auswahl, werte) {
 
 export function uebungswahl({ beiWahl }) {
   const text = feld('suchtext')
-  const muskel = feld('suchmuskel')
   const zahl = feld('trefferzahl')
   const formular = feld('neu')
   const fehler = feld('neu-fehler')
@@ -26,61 +27,103 @@ export function uebungswahl({ beiWahl }) {
   let eigene = []
   let zuletzt = []
   let gewaehlt = null // die eigene Übung, die gerade geändert wird
+  let bereich = '' // Kennung aus BEREICHE, leer heißt alle
+  let offen = null // Kennung der Übung, deren Seite zu sehen ist
+  let stelle = 0 // wo die Liste stand, bevor eine Seite aufging
 
-  const finde = (nurMuskel = muskel.value) =>
-    suche([...UEBUNGEN, ...eigene], text.value, { muskel: nurMuskel, zuletzt, geraete: GERAETE })
+  const finde = (wo = bereich) =>
+    suche([...UEBUNGEN, ...eigene], text.value, { muskel: BEREICHE[wo]?.muskeln, zuletzt, geraete: GERAETE })
+  const nachKennung = (id) => [...UEBUNGEN, ...eigene].find((u) => u.id === id)
 
-  function zeile(uebung) {
-    const name = document.createElement('b')
-    name.textContent = uebung.name
-    const angaben = document.createElement('span')
-    const teile = [MUSKELN[uebung.muskel], GERAETE[uebung.geraet]]
-    if (uebung.geraet === 'kurzhantel' && uebung.art === 'gewicht') teile.push('Gewicht einer Hantel')
-    const li = document.createElement('li')
+  function zeile(uebung, mitMuskel) {
+    const teile = [GERAETE[uebung.geraet]]
+    if (mitMuskel) teile.unshift(MUSKELN[uebung.muskel])
     if (eigene.includes(uebung)) teile.push('Eigene')
-    if (auswahl) {
-      const taste = document.createElement('button')
-      taste.type = 'button'
-      taste.dataset.id = uebung.id
-      taste.append(name, angaben)
-      taste.addEventListener('click', () => beiWahl(uebung.id, auswahl))
-      li.append(taste)
-    } else if (eigene.includes(uebung)) {
-      // Nur eigene lassen sich ändern, darum sind nur sie antippbar.
-      const link = document.createElement('a')
-      link.href = '#uebung-name'
-      link.append(name, angaben)
-      link.addEventListener('click', () => {
-        gewaehlt = uebung
-        namensfehler.textContent = ''
-        umbenennen.elements.name.value = uebung.name
-      })
-      li.append(link)
-    } else li.append(name, angaben)
-    angaben.textContent = teile.join(' · ')
-    return li
+    const inhalt = [bau('b', { textContent: uebung.name }), bau('span', { textContent: teile.join(' · ') })]
+    const ansehen = bau('a', { href: `#uebung/${encodeURIComponent(uebung.id)}`, onclick() { stelle = scrollY } })
+    if (!auswahl) {
+      ansehen.append(...inhalt)
+      return bau('li', {}, ansehen)
+    }
+    // Beim Auswählen nimmt der Tipp die Übung auf. Das „i“ daneben zeigt sie nur.
+    const taste = bau('button', { type: 'button', onclick: () => beiWahl(uebung.id, auswahl) }, ...inhalt)
+    taste.dataset.id = uebung.id
+    ansehen.className = 'info'
+    ansehen.setAttribute('aria-label', `${uebung.name} ansehen`)
+    return bau('li', { className: 'mit-info' }, taste, ansehen)
   }
 
   function nichtsGefunden() {
-    return muskel.value && finde('').length
-      ? `Nichts gefunden bei „${MUSKELN[muskel.value]}“. Stell den Muskel auf „Alle“.`
+    return bereich && finde('').length
+      ? `Nichts gefunden bei „${BEREICHE[bereich].name}“. Tipp oben auf „Alle“.`
       : 'Nichts gefunden. Leg die Übung selbst an.'
+  }
+
+  // Beim Suchen zählt die beste Übereinstimmung, sonst ordnen die Muskeln die Liste.
+  function gruppen(treffer) {
+    if (text.value.trim()) return [['', treffer, true]]
+    const nur = BEREICHE[bereich]?.muskeln
+    const alle = (nur ?? Object.keys(MUSKELN)).map((m) => [MUSKELN[m], treffer.filter((u) => u.muskel === m), false])
+    if (nur) alle.push([BEREICHE[bereich].helfend, treffer.filter((u) => !nur.includes(u.muskel)), true])
+    else alle.unshift(['Zuletzt benutzt', treffer.filter((u) => zuletzt.includes(u.id)).slice(0, 5), true])
+    return alle.filter(([, uebungen]) => uebungen.length)
   }
 
   function zeige() {
     const treffer = finde()
     zahl.textContent = treffer.length === 0 ? nichtsGefunden() : treffer.length === 1 ? '1 Übung' : `${treffer.length} Übungen`
-    feld('treffer').replaceChildren(...treffer.map(zeile))
+    feld('treffer').replaceChildren(...gruppen(treffer).flatMap(([name, uebungen, mitMuskel]) => [
+      ...(name ? [bau('h2', { textContent: name })] : []),
+      bau('ul', { className: 'liste' }, ...uebungen.map((u) => zeile(u, mitMuskel)))]))
+    for (const taste of feld('muskelwahl').children) taste.setAttribute('aria-pressed', String(taste.value === bereich))
+  }
+
+  const waehleBereich = (neuer) => {
+    bereich = neuer
+    zeige()
+  }
+
+  // --- Seite einer Übung -----------------------------------------------------------
+  function oeffneSeite(adresse) {
+    const [seite, kennung] = adresse.split('/')
+    offen = null
+    if (!kennung || !['#uebung', '#training-uebung'].includes(seite)) return
+    try { offen = decodeURIComponent(kennung) } catch { offen = '' }
+    const ausTraining = seite === '#training-uebung'
+    feld('uebung').dataset.reiter = ausTraining ? 'training' : auswahl || 'mehr'
+    const raus = document.querySelector('#uebung .zurueck')
+    raus.href = ausTraining ? '#training' : { training: '#uebung-dazu', verlauf: zurueckZurListe }[auswahl] ?? '#uebungen'
+    raus.textContent = ausTraining ? '‹ Training' : '‹ Übungen'
+    zeichneSeite()
+  }
+
+  function zeichneSeite() {
+    const uebung = nachKennung(offen)
+    feld('titel-uebung').textContent = uebung?.name ?? 'Übung'
+    const inhalt = feld('uebung-inhalt')
+    if (!uebung) return inhalt.replaceChildren(bau('p', { textContent: 'Diese Übung gibt es nicht.' }))
+    const unten = []
+    if (feld('uebung').dataset.reiter === 'mehr' && eigene.includes(uebung) && !uebung.archiviert) {
+      unten.push(bau('a', { className: 'neben', id: 'uebung-aendern', href: '#uebung-name', textContent: 'Name ändern oder ausblenden', onclick() {
+        gewaehlt = uebung
+        namensfehler.textContent = ''
+        umbenennen.elements.name.value = uebung.name
+      } }))
+    }
+    if (auswahl && !location.hash.startsWith('#training-uebung/')) {
+      unten.push(bau('button', { type: 'button', className: 'haupt', id: 'uebung-nehmen', textContent: 'Hinzufügen', onclick: () => beiWahl(uebung.id, auswahl) }))
+    }
+    zeigeUebung(inhalt, uebung, ...unten)
   }
 
   // Die Adresse entscheidet, wofür die Liste da ist. So stimmt es auch nach dem Neuladen.
   function stelleEin(adresse) {
-    const jetzt = adresse === '#uebung-dazu' ? 'training' : adresse.startsWith('#verlauf-uebung/') ? 'verlauf' : adresse === '#uebung-neu' ? auswahl : ''
-    if (auswahl === 'verlauf' || jetzt === 'verlauf') zurueckZurListe = jetzt === 'verlauf' && adresse !== '#uebung-neu' ? adresse : zurueckZurListe
-    if (jetzt === auswahl) return
+    const jetzt = adresse === '#uebung-dazu' ? 'training' : adresse.startsWith('#verlauf-uebung/') ? 'verlauf' : adresse === '#uebung-neu' || adresse.startsWith('#uebung/') ? auswahl : ''
+    if (auswahl === 'verlauf' || jetzt === 'verlauf') zurueckZurListe = adresse.startsWith('#verlauf-uebung/') ? adresse : zurueckZurListe
+    if (jetzt === auswahl) return oeffneSeite(adresse)
     auswahl = jetzt
     text.value = ''
-    muskel.value = ''
+    bereich = ''
     hinweis.textContent = ''
     for (const id of ['uebungen', 'uebung-neu']) feld(id).dataset.reiter = auswahl || 'mehr'
     feld('titel-uebungen').textContent = auswahl ? 'Übung hinzufügen' : 'Übungen'
@@ -89,6 +132,7 @@ export function uebungswahl({ beiWahl }) {
     raus.textContent = { training: '‹ Training', verlauf: '‹ Verlauf' }[auswahl] ?? '‹ Mehr'
     document.querySelector('#uebung-neu .zurueck').href = { training: '#uebung-dazu', verlauf: zurueckZurListe }[auswahl] ?? '#uebungen'
     zeige()
+    oeffneSeite(adresse)
   }
 
   // Auch nach dem Übernehmen von einem anderen Fenster aufrufen, dort kann etwas dazugekommen sein.
@@ -100,6 +144,7 @@ export function uebungswahl({ beiWahl }) {
       zuletzt = [...new Set(fertige.flatMap((training) => training.uebungen.map((u) => u.uebungId)))]
       speicherfehler.textContent = ''
       zeige()
+      if (offen !== null) zeichneSeite()
     } catch (grund) {
       speicherfehler.textContent = grund.message
     }
@@ -194,7 +239,7 @@ export function uebungswahl({ beiWahl }) {
       formular.reset()
       if (auswahl) return beiWahl(neue.id, auswahl)
       text.value = sauber
-      muskel.value = ''
+      bereich = ''
       zeige()
       // Ersetzt das Formular im Verlauf, damit „Zurück“ nicht wieder dorthin führt.
       location.replace('#uebungen')
@@ -205,12 +250,12 @@ export function uebungswahl({ beiWahl }) {
     }
   }
 
-  fuelle(muskel, MUSKELN)
+  feld('muskelwahl').replaceChildren(...[['', { name: 'Alle' }], ...Object.entries(BEREICHE)].map(([kennung, { name }]) =>
+    bau('button', { type: 'button', value: kennung, textContent: name, onclick: () => waehleBereich(kennung) })))
   fuelle(formular.muskel, MUSKELN)
   fuelle(formular.geraet, GERAETE)
   fuelle(formular.art, ARTEN)
   text.addEventListener('input', zeige)
-  muskel.addEventListener('input', zeige)
   formular.addEventListener('submit', speichere)
   umbenennen.addEventListener('submit', benenneUm)
   feld('ausblenden').addEventListener('click', blendeAus)
@@ -221,5 +266,11 @@ export function uebungswahl({ beiWahl }) {
     if (finde().length === 0) formular.name.value = text.value.trim()
   })
   zeige()
-  return { lade, stelleEin, waehltAus: () => auswahl, finde: (id) => [...UEBUNGEN, ...eigene].find((u) => u.id === id) }
+  return { lade, stelleEin, waehltAus: () => auswahl, finde: nachKennung,
+    // Von der Seite einer Übung geht es an dieselbe Stelle der Liste zurück.
+    nimmStelle(adresse) {
+      const wohin = ['#uebungen', '#uebung-dazu'].includes(adresse) || adresse.startsWith('#verlauf-uebung/') ? stelle : 0
+      if (!adresse.startsWith('#uebung/')) stelle = 0
+      return wohin
+    } }
 }
