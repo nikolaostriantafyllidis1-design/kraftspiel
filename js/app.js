@@ -18,7 +18,11 @@ const uebungen = uebungswahl({
 const training = trainingsansicht({
   findeUebung: uebungen.finde,
   oeffneWahl() { location.hash = '#uebung-dazu' },
-  beiStart: () => meldung.auffrischen(),
+  // Nach dem Beenden stehen die Übungen in der Liste vorn.
+  beiWechsel() {
+    meldung.auffrischen()
+    uebungen.lade()
+  },
 })
 
 // Der Bereich steht in der Adresse. So bleibt er beim Neuladen und beim Zurückgehen stehen.
@@ -33,7 +37,17 @@ function zeigeBereich() {
     else r.removeAttribute('aria-current')
   }
   scrollTo(0, 0)
-  if (gewaehlt.id === 'training') training.auffrischen()
+  if (gewaehlt.dataset.reiter === 'training' || gewaehlt.id === 'training') training.auffrischen()
+  if (geladen) nurImTraining()
+}
+
+// Diese Seiten gehören zu einem Training. Nach dem Neuladen, mit „Zurück“ oder im zweiten Fenster
+// können sie offen sein, obwohl hier nichts eingetragen werden darf.
+let geladen = false
+let darfSchreiben = false
+function nurImTraining() {
+  const gebraucht = uebungen.waehltAus() || ['#ordnen', '#beenden', '#verwerfen'].includes(location.hash)
+  if (gebraucht && !(darfSchreiben && training.laeuft())) location.replace('#training')
 }
 addEventListener('hashchange', () => {
   zeigeBereich()
@@ -55,12 +69,13 @@ const meldung = fassungMelden({
 
 // Nur ein Fenster speichert. Ist es zu oder tippe ich hier auf die Taste, übernimmt dieses und liest alles frisch.
 const fenster = document.querySelector('#fenster')
-async function ladeAlles(darfSchreiben) {
-  for (const teil of document.querySelectorAll('#kein-training, #laufendes')) teil.inert = !darfSchreiben
+async function ladeAlles(darf) {
+  darfSchreiben = darf
+  for (const teil of document.querySelectorAll('#kein-training, #vergessen, #laufendes')) teil.inert = !darfSchreiben
   await uebungen.lade() // zuerst, das Training braucht die Namen eigener Übungen
   await training.lade()
-  // Nach dem Neuladen kann die Auswahl offen sein, obwohl hier nichts eingetragen werden darf.
-  if (uebungen.waehltAus() && !(darfSchreiben && training.laeuft())) location.replace('#training')
+  geladen = true
+  nurImTraining()
 }
 const hinweis = document.createElement('span')
 hinweis.textContent = 'Die App ist schon in einem anderen Fenster offen. Hier kannst du nur nachsehen.'

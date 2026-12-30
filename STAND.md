@@ -1,24 +1,26 @@
 # Stand: Kraftspiel (Ordner Fitness-App)
 
 ## Stand (30.12.2026)
-Pakete 1 bis 7 sind fertig. Neu in 7: Training starten, Übungen hinzufügen, Sätze eintragen und abhaken, letztes Mal, Aufwärmsatz, „Ohne Zusatzgewicht“. Online stehen nur Paket 2 und der Gerätetest, der Rest ist lokal committet.
+Pakete 1 bis 8 sind fertig. Neu in 8: Training beenden und verwerfen, Nachfrage bei vergessenem Training, Seite „Ordnen“ zum Verschieben und Löschen mit „Rückgängig“. Online stehen nur Paket 2 und der Gerätetest, der Rest ist lokal committet.
 
-Gerätetest (Halt 2) am Samsung bestanden, alle neun Punkte. Pakete 4 bis 7 sind nur in Edge am Laptop geprüft, offen am Handy: Tippen bei offener Tastatur.
+Gerätetest (Halt 2) am Samsung bestanden. Pakete 4 bis 8 sind nur in Edge am Laptop geprüft, offen am Handy: Tippen bei offener Tastatur.
 
 ## Nächster Schritt
-Paket 8: Training beenden, Entwurf in `../Fitness-App-Vorarbeit/22`. Vorher nicht hochladen, ein Training lässt sich noch nicht beenden. Danach das neue Beenden mit `training.lade()`, `uebungen.lade()` und `meldung.auffrischen()` verbinden.
+Der Nutzer wollte nach Paket 8 aufhören, nicht von selbst weiterbauen. Danach: Paket 9, Pausenuhr, Entwurf in `../Fitness-App-Vorarbeit/23`. Anschluss: `beiHaken` und `beiHakenZurueck` in `js/ansichten/training.js`. Wird ein Satz gelöscht, soll auch seine Pause stoppen.
 
-Nächster Halt nach Paket 12. Entscheidungen stehen im Plan. Entwürfe: Paket 8 bis 10 in `22` bis `24`, Paket 11 siehe `ZUSAMMENFASSUNG.md`. Anschluss für die Pausenuhr: `beiHaken` und `beiHakenZurueck` in `js/ansichten/training.js`.
+Der Reiter „Verlauf“ zeigt bis Paket 10 nur die Zahl der Trainings. Entwürfe: Paket 10 in `24`, Paket 11 siehe `ZUSAMMENFASSUNG.md`. Nächster Halt nach Paket 12.
 
 ## Feste Regeln
 Stehen in `CLAUDE.md` und im Plan. Selbst gefüllte Lücken:
 - „W“ steht für Aufwärmsatz
-- „+ Satz“ ergänzt einen Satz, stand nicht im Plan
 - Der Vorschlag „Satz darüber“ gilt nur bei gleicher Satzart
 - Wird ein Feld im abgehakten Satz geleert und gleich neu gefüllt, kommt der Haken zurück
 - Eine halbe Sekunde nach einem Haken zählt kein zweiter, gerechnet ab dem Ende der Arbeit
-- Den Ton schon beim Trainingsstart vorbereiten, beim ersten Haken kostet das bis zu 200 ms
+- Ton schon beim Trainingsstart vorbereiten
 - Lange Zahlen wie 102,25 werden kleiner, die Zeile bleibt gleich hoch
+- Beim Beenden sind eingetippte Sätze zum Mitzählen vorgewählt
+- „Fortsetzen“ wird nicht gespeichert, nach einem Neustart fragt die App wieder
+- Speichern, Verwerfen und Starten zählen in der ersten halben Sekunde nicht (Doppeltipp)
 - Keine `id` ins Manifest, sie zeigte sonst auf die ganze Adresse
 
 ## Fehler aus Muster B, die nicht in die App dürfen
@@ -41,7 +43,7 @@ Das Muster liegt in Git: `git show c641599:muster/b-ein-satz.html`
 - Richtung A „Fahrplan“ und C „Tastenfeld“
 
 ## Befehle
-Siehe `CLAUDE.md`. Speicher in Edge: `../Heller/node/node.exe test/speicher.mjs`
+Siehe `CLAUDE.md`. Ablauf in zwei Hälften gleichzeitig: `TEIL=training` und `TEIL=geruest`. Speicher in Edge: `../Heller/node/node.exe test/speicher.mjs`
 
 ## Braucht andere
 Niemand.

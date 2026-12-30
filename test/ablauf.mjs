@@ -1,5 +1,6 @@
 // Prüft die App in Edge an einer Kopie, in einem Unterordner einer Adresse wie später online.
 //   ../Heller/node/node.exe test/ablauf.mjs [Ordner für Bilder]
+// Ohne Angabe läuft alles. Mit TEIL=training und TEIL=geruest laufen die zwei Hälften gleichzeitig.
 // Der Server hört nur auf 127.0.0.1, auf einem freien Port, und endet mit der Prüfung.
 import assert from 'node:assert/strict';
 import { cpSync, existsSync, mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
@@ -25,6 +26,7 @@ let server;
 let port = 0;
 
 async function serverAn() {
+  if (server?.listening) return;
   server = createServer((anfrage, antwort) => {
     const pfad = new URL(anfrage.url, 'http://x').pathname;
     anfragen.push(pfad);
@@ -98,7 +100,9 @@ const warteAufMeldung = (seite) => seite.waitForSelector('#meldung button', { ti
 
 const BILDER = process.argv[2];
 let fehlgeschlagen = 0;
+let teil = 'immer'; // wozu die folgenden Schritte gehören
 async function schritt(name, tun) {
+  if (process.env.TEIL && teil !== 'immer' && teil !== process.env.TEIL) return;
   try {
     await tun();
     console.log(`geht        ${name}`);
@@ -161,6 +165,7 @@ try {
     await wechsel(seite);
   });
 
+  teil = 'geruest';
   await schritt('Übungen: Suche, Filter, eigene Übung sofort da, Name bleibt Text, Zurück führt nicht ins Formular', async () => {
     const treffer = () => seite.locator('#treffer b').allTextContents();
     await seite.click('nav >> text=Mehr');
@@ -290,7 +295,11 @@ try {
   });
   await schritt('Drei Reiter: Wechsel, Zurück, Neuladen, je nur ein Bereich', async () => {
     const s = await oeffne();
-    const sichtbar = () => s.evaluate(() => [...document.querySelectorAll('section')].filter((x) => x.checkVisibility()).map((x) => x.id).join() + '|' + document.querySelector('nav [aria-current]').textContent);
+    const sichtbar = async () => {
+      // Der Wechsel folgt kurz nach dem Tipp. Erst messen, wenn Adresse und Bereich zusammenpassen.
+      await s.waitForFunction(() => document.querySelector('main > section:not([hidden])').id === (location.hash.slice(1) || 'training'));
+      return s.evaluate(() => [...document.querySelectorAll('section')].filter((x) => x.checkVisibility()).map((x) => x.id).join() + '|' + document.querySelector('nav [aria-current]').textContent);
+    };
     assert.equal(await sichtbar(), 'training|Training');
     await s.click('nav >> text=Verlauf');
     assert.equal(await sichtbar(), 'verlauf|Verlauf');
@@ -318,6 +327,7 @@ try {
     await s.close();
   });
 
+  teil = 'training';
   // --- Training: Sätze eintragen ---------------------------------------------
   const laufendes = () => seite.evaluate(async () => (await import(new URL('js/speicher.js', document.baseURI))).speicher.leseLaufendes());
   const satz = async (u, i) => (await laufendes()).uebungen[u].saetze[i];
@@ -336,15 +346,14 @@ try {
     await seite.click(`#treffer [data-id="${id}"]`);
     await istDa('training');
   };
-  // Beendet das Training im Speicher, das Abschlussfenster kommt mit Paket 8.
+  const fertige = () => seite.evaluate(async () => (await import(new URL('js/speicher.js', document.baseURI))).speicher.leseFertige());
+  // Speichern und Verwerfen reagieren in der ersten halben Sekunde nicht, gegen Doppeltipps.
+  const zumBeenden = async () => { await seite.click('.lauf >> text=Beenden'); await istDa('beenden'); await seite.waitForTimeout(550); };
   const beende = async () => {
-    await seite.evaluate(async () => {
-      const { speicher } = await import(new URL('js/speicher.js', document.baseURI));
-      const t = await speicher.leseLaufendes();
-      await speicher.beendeTraining({ ...t, ende: Date.now(), status: 'fertig' });
-    });
-    await seite.reload();
-    await seite.waitForSelector('#kein-training:not([hidden])');
+    await zumBeenden();
+    await seite.click('#beenden-speichern');
+    await seite.waitForSelector('#training:not([hidden]) #kein-training:not([hidden])');
+    await seite.waitForTimeout(550);
   };
   // Verwirft das laufende und löscht die fertigen Trainings, damit jeder Schritt leer beginnt.
   const raeumeAuf = async () => {
@@ -527,6 +536,283 @@ try {
     await seite.waitForFunction(() => !document.querySelector('#laufendes').inert);
   });
 
+  // --- Training führen: jeder Weg heraus ---------------------------------------
+  const trage = async (kg, wdh) => { await zahl('kg').fill(kg); await zahl('wdh').fill(wdh); };
+  // Verschiebt Beginn und Haken des laufenden Trainings um Stunden zurück.
+  const altere = (stunden) => seite.evaluate(async (ms) => {
+    const { speicher } = await import(new URL('js/speicher.js', document.baseURI));
+    const t = await speicher.leseLaufendes();
+    t.start -= ms;
+    for (const s of t.uebungen.flatMap((u) => u.saetze)) if (s.fertigUm) s.fertigUm -= ms;
+    await speicher.speichereLaufendes(t);
+    return t;
+  }, stunden * 3600000);
+
+  await schritt('Beenden: Name, eingetippter Satz zählt auf Wunsch mit, offene fallen weg, Doppeltipp startet nichts', async () => {
+    await raeumeAuf();
+    await beginne();
+    await nimm('bankdruecken-langhantel');
+    await trage('80', '8'); await hake();
+    await zahl('wdh').fill('7');
+    await kachel(2).click();
+    await trage('60', '12');
+    await nimm('unterarmstuetz');
+    await seite.click('.lauf >> text=Beenden');
+    await istDa('beenden');
+    // Gleich nach dem Öffnen zählt kein Tipp.
+    await seite.evaluate(() => document.querySelector('#beenden-speichern').click());
+    assert.equal((await fertige()).length, 0);
+    assert.equal(await seite.textContent('#ende-saetze'), '3 Sätze');
+    assert.deepEqual(await seite.locator('#nachtrag b').allTextContents(), ['80 × 7', '60 × 12']);
+    await seite.locator('#nachtrag input').last().uncheck();
+    assert.equal(await seite.textContent('#ende-saetze'), '2 Sätze');
+    assert.equal(await seite.innerText('#offene b'), '4 offene Sätze fallen weg');
+    assert.match(await seite.textContent('#offene'), /Bankdrücken: 1 Satz.*Unterarmstütz: 3 Sätze, damit die ganze Übung/);
+    await seite.fill('#trainingsname', 'Brust <b>');
+    await seite.press('#trainingsname', 'Enter');
+    assert.equal(await seite.isVisible('#titel-beenden'), true);
+    await bild('u1-beenden');
+    await seite.reload();
+    await seite.waitForSelector('#beenden:not([hidden]) #nachtrag input');
+    assert.equal(await seite.inputValue('#trainingsname'), 'Brust <b>');
+    await seite.locator('#nachtrag input').last().uncheck();
+    await seite.waitForTimeout(550);
+    await seite.click('#beenden-speichern');
+    await seite.waitForSelector('#training:not([hidden]) #kein-training:not([hidden])');
+    await seite.evaluate(() => document.querySelector('#training-starten').click());
+    await seite.waitForTimeout(300);
+    assert.equal(await laufendes(), null);
+    assert.equal(await seite.textContent('#start-hinweis'), 'Gespeichert: Brust <b>, 2 Sätze in unter 1 Min.');
+    await bild('u2-gespeichert');
+    const [t, ...rest] = await fertige();
+    assert.deepEqual([rest.length, t.name, t.status, t.uebungen.length], [0, 'Brust <b>', 'fertig', 1]);
+    assert.deepEqual(t.uebungen[0].saetze.map((s) => [s.kg, s.wdh, s.fertig, s.fertigUm <= t.ende]), [[80, 8, true, true], [80, 7, true, true]]);
+    await seite.click('nav >> text=Verlauf');
+    assert.match(await seite.textContent('#verlauf-text'), /1 Training ist gespeichert/);
+    await seite.click('nav >> text=Training');
+    await seite.waitForTimeout(550); // Schutz vor dem Doppeltipp abwarten
+    // Die Übung steht beim nächsten Mal vorn in der Liste.
+    await beginne();
+    await seite.click('.lauf .haupt');
+    assert.equal(await seite.locator('#treffer b').first().textContent(), 'Bankdrücken');
+  });
+
+  await schritt('Beenden: ohne fertigen Satz kein Speichern, halber Satz wird genannt, Speicherfehler lässt alles stehen', async () => {
+    await raeumeAuf();
+    await beginne();
+    await zumBeenden();
+    assert.equal(await seite.isVisible('#nichts-fertig'), true);
+    await bild('u3-nichts-fertig');
+    await seite.click('#beenden-speichern');
+    await seite.waitForSelector('#training:not([hidden]) .lauf');
+    await nimm('klimmzuege-obergriff');
+    await zahl('kg').fill('5');
+    await zumBeenden();
+    assert.match(await seite.textContent('#unvollstaendig'), /Klimmzüge, Satz 1/);
+    assert.equal(await seite.textContent('#beenden-speichern'), 'Weiter trainieren');
+    await seite.click('#beenden .zurueck');
+    await zahl('wdh').fill('6'); await hake();
+    await zumBeenden();
+    await seite.evaluate(async () => {
+      const { speicher } = await import(new URL('js/speicher.js', document.baseURI));
+      speicher.beendeTraining = async () => { throw new Error('Der Speicher auf dem Handy ist voll.'); };
+    });
+    await seite.click('#beenden-speichern');
+    await seite.waitForFunction(() => /voll/.test(document.querySelector('#beenden-fehler').textContent));
+    assert.equal(await seite.isEnabled('#beenden-speichern'), true);
+    assert.equal((await laufendes()).uebungen[0].saetze[0].fertig, true);
+    await seite.reload();
+    // Die 0 aus „Ohne Zusatzgewicht“ allein gilt nicht als eingetippt.
+    await seite.click('#beenden .zurueck');
+    await seite.click('.lauf .ohne');
+    await zahl('wdh').fill('5'); await hake();
+    await zumBeenden();
+    assert.equal(await seite.locator('#nachtrag input').count(), 0);
+  });
+
+  await schritt('Verwerfen: erst nach Rückfrage, Behalten ändert nichts, Zurück öffnet danach kein Fenster', async () => {
+    await seite.click('#beenden >> text=Training verwerfen');
+    await istDa('verwerfen');
+    await seite.evaluate(() => document.querySelector('#verwerfen-ja').click());
+    await seite.waitForTimeout(550);
+    assert.match(await seite.textContent('#verwerfen-text'), /^2 fertige Sätze gehen verloren/);
+    await bild('u4-verwerfen');
+    const vorher = await laufendes();
+    await seite.click('#verwerfen >> text=Behalten');
+    await seite.waitForSelector('#training:not([hidden]) .lauf');
+    assert.deepEqual(await laufendes(), vorher);
+    await zumBeenden();
+    await seite.click('#beenden >> text=Training verwerfen');
+    await seite.waitForTimeout(550);
+    await seite.click('#verwerfen-ja');
+    await seite.waitForSelector('#training:not([hidden]) #kein-training:not([hidden])');
+    assert.equal(await seite.textContent('#start-hinweis'), 'Training verworfen');
+    assert.equal(await laufendes(), null);
+    assert.equal((await fertige()).length, 0);
+    await seite.goBack();
+    await seite.waitForSelector('#training:not([hidden])');
+    await seite.waitForTimeout(200);
+    assert.equal(await seite.isVisible('#titel-beenden'), false);
+  });
+
+  await schritt('Vergessenes Training: Frage, Fortsetzen, Beenden mit dem letzten Haken als Ende', async () => {
+    await raeumeAuf();
+    await beginne();
+    await nimm('bankdruecken-langhantel');
+    await altere(3.9);
+    await seite.reload();
+    await seite.waitForSelector('.lauf');
+    assert.equal(await seite.isVisible('#vergessen'), false);
+    await altere(10);
+    await seite.reload();
+    await seite.waitForSelector('#vergessen:not([hidden])');
+    assert.match(await seite.textContent('#vergessen-text'), /noch keinen Satz abgehakt/);
+    assert.equal(await seite.isVisible('.lauf'), false);
+    await seite.click('#fortsetzen');
+    await trage('80', '8'); await hake();
+    const alt = await altere(24);
+    const { fertigUm } = alt.uebungen[0].saetze[0];
+    await seite.reload();
+    await seite.waitForSelector('#vergessen:not([hidden])');
+    assert.match(await seite.textContent('#vergessen-text'), /letzter Haken war gestern um \d\d:\d\d Uhr/);
+    await bild('u5-vergessen');
+    await seite.click('#vergessen >> text=Training verwerfen');
+    await seite.click('#verwerfen >> text=Behalten');
+    await seite.click('#vergessen-beenden');
+    await istDa('beenden');
+    assert.match(await seite.textContent('#ende-wann'), /Ende gestern um/);
+    await seite.waitForTimeout(550);
+    await seite.click('#beenden-speichern');
+    await seite.waitForSelector('#training:not([hidden]) #kein-training:not([hidden])');
+    const [t] = await fertige();
+    assert.equal(t.ende, fertigUm);
+  });
+
+  await schritt('Vergessenes Training: Die App war nur im Hintergrund, die Frage kommt beim Zurückkehren', async () => {
+    await raeumeAuf();
+    await beginne();
+    await nimm('bankdruecken-langhantel');
+    await trage('80', '8'); await hake();
+    const kehreZurueck = (stunden) => seite.evaluate((ms) => {
+      window.echteUhr ??= Date.now;
+      Date.now = () => window.echteUhr() + ms;
+      document.dispatchEvent(new Event('visibilitychange'));
+    }, stunden * 3600000);
+    await kehreZurueck(3.9);
+    assert.equal(await seite.isVisible('#vergessen'), false);
+    await kehreZurueck(4.1);
+    assert.equal(await seite.isVisible('#vergessen'), true);
+    await seite.click('#fortsetzen');
+    assert.equal(await seite.isVisible('.lauf'), true);
+    await kehreZurueck(8);
+    assert.equal(await seite.isVisible('#vergessen'), false);
+    await kehreZurueck(8.2);
+    assert.equal(await seite.isVisible('#vergessen'), true);
+  });
+
+  await schritt('Ordnen: Sätze und Übungen verschieben, löschen, mehrfach zurückholen, alles gespeichert', async () => {
+    await raeumeAuf();
+    await beginne();
+    await nimm('klimmzuege-obergriff');
+    await nimm('unterarmstuetz');
+    await nimm('bankdruecken-langhantel');
+    await trage('80', '8'); await hake();
+    const ids = async () => (await laufendes()).uebungen.map((u) => u.uebungId.split('-')[0]).join();
+    const saetze = async () => (await laufendes()).uebungen.find((u) => u.uebungId === 'bankdruecken-langhantel')?.saetze.map((s) => s.id);
+    const [a, b, c] = await saetze();
+    const tippe = async (name) => { await seite.click(`[aria-label="${name}"]`); await seite.waitForTimeout(50); };
+    const loesche = async (name) => { await tippe(`${name} löschen`); await seite.waitForTimeout(550); };
+    await seite.click('.lauf >> text=Ordnen');
+    await istDa('ordnen');
+    assert.equal(await seite.textContent('#ordnen-saetze-titel'), 'Sätze: Bankdrücken');
+
+    await tippe('Bankdrücken nach oben');
+    assert.equal(await ids(), 'klimmzuege,bankdruecken,unterarmstuetz');
+    assert.equal(await seite.evaluate(() => document.activeElement.getAttribute('aria-label')), 'Bankdrücken nach oben');
+    await tippe('Bankdrücken nach oben');
+    assert.equal(await seite.evaluate(() => document.activeElement.getAttribute('aria-label')), 'Bankdrücken nach unten');
+    await tippe('Satz 1 nach unten');
+    assert.deepEqual(await saetze(), [b, a, c]);
+
+    // Doppeltipp: Der zweite trifft die nachgerückte Zeile und zählt nicht.
+    await seite.evaluate(() => { for (let i = 0; i < 2; i++) document.querySelector('[aria-label="Satz 1 löschen"]').click(); });
+    assert.deepEqual(await saetze(), [a, c]);
+    await seite.waitForTimeout(550);
+    await loesche('Satz 1');
+    await loesche('Satz 1'); // der letzte Satz nimmt die Übung mit
+    assert.equal(await ids(), 'klimmzuege,unterarmstuetz');
+    await bild('u6-ordnen');
+    for (const soll of [[c], [a, c], [b, a, c]]) {
+      await seite.click('#ordnen-hinweis button');
+      await seite.waitForTimeout(50);
+      assert.deepEqual(await saetze(), soll);
+    }
+    assert.equal(await ids(), 'bankdruecken,klimmzuege,unterarmstuetz');
+    assert.equal(await seite.locator('#ordnen-hinweis button').count(), 0);
+    assert.equal((await laufendes()).uebungen[0].saetze[1].fertig, true);
+
+    // Alles gelöscht: Das Training läuft weiter, „Rückgängig“ bleibt erreichbar.
+    for (const name of ['Bankdrücken', 'Klimmzüge', 'Unterarmstütz']) await loesche(name);
+    assert.equal(await seite.isVisible('#ordnen-leer'), true);
+    await seite.click('#ordnen .zurueck');
+    assert.equal(await haupt().textContent(), 'Übung hinzufügen');
+    await seite.click('.lauf >> text=Ordnen');
+    await seite.click('#ordnen-hinweis button');
+    await seite.click('#ordnen .zurueck');
+    await seite.waitForSelector('#training:not([hidden])');
+    assert.equal(await seite.textContent('.lauf h2'), 'Unterarmstütz');
+    await seite.reload();
+    await seite.waitForSelector('.lauf');
+    assert.equal(await ids(), 'unterarmstuetz');
+  });
+
+  await schritt('Zweites Fenster: Beenden, Verwerfen und Ordnen sind dort nicht offen', async () => {
+    for (const ziel of ['#beenden', '#verwerfen', '#ordnen']) {
+      const zweite = await oeffne(ziel);
+      await zweite.waitForSelector('#fenster button');
+      await zweite.waitForSelector('#training:not([hidden]) .lauf');
+      await zweite.close();
+    }
+  });
+
+  await schritt('Neue Seiten bei 320 bis 430 px: kein Querlauf, Tippflächen ab 48 px, Haupttaste sichtbar', async () => {
+    const fehler = [];
+    for (const [breite, hoehe] of [[320, 568], [375, 667], [430, 932]]) {
+      await seite.setViewportSize({ width: breite, height: hoehe });
+      await raeumeAuf();
+      await beginne();
+      await nimm('ueberkopf-trizepsdruecken-kurzhantel');
+      await trage('102,25', '8'); await hake();
+      await trage('100', '8');
+      await nimm('bulgarische-kniebeuge-kurzhantel');
+      await zahl('kg').fill('20');
+      await altere(30);
+      await seite.reload();
+      const pruefe = async (name, taste) => {
+        const m = await masse(seite);
+        if (m.quer > 0 || m.tipp < 48) fehler.push(`${breite} ${name}: ${JSON.stringify(m)}`);
+        const unten = taste && await seite.evaluate((w) => document.querySelector('nav').getBoundingClientRect().top - document.querySelector(w).getBoundingClientRect().bottom, taste);
+        if (taste && (unten < 0 || unten > 24)) fehler.push(`${breite} ${name}: Haupttaste ${unten}`);
+        await bild(`u7-${breite}-${name}`);
+      };
+      await seite.waitForSelector('#vergessen:not([hidden])');
+      await pruefe('vergessen', '#vergessen .haupt');
+      await seite.click('#vergessen-beenden'); await istDa('beenden');
+      await pruefe('beenden', '#beenden .haupt');
+      await seite.click('#beenden >> text=Training verwerfen'); await istDa('verwerfen');
+      await pruefe('verwerfen', '#verwerfen .haupt');
+      await seite.click('#verwerfen .haupt');
+      await seite.click('#fortsetzen');
+      await pruefe('training', '.lauf .haupt');
+      await seite.click('.lauf >> text=Ordnen'); await istDa('ordnen');
+      await seite.locator('#ordnen-uebungen button').last().click();
+      await pruefe('ordnen');
+    }
+    await seite.setViewportSize({ width: 375, height: 700 });
+    await raeumeAuf();
+    assert.deepEqual(fehler, []);
+  });
+
   await schritt('Training bei 320 bis 430 px: nichts verdeckt, kein Querlauf, Tippflächen ab 48 px, nichts springt', async () => {
     // Alles über der Haken-Taste muss ohne Wischen zu sehen sein.
     const verdeckt = () => seite.evaluate(() => {
@@ -564,6 +850,7 @@ try {
     assert.deepEqual(fehler, []);
   });
 
+  teil = 'geruest';
   await schritt('Browser zu, Server aus, Browser neu: App startet', async () => {
     await browser.close();
     await serverAus();
@@ -704,6 +991,7 @@ try {
   });
 
   console.log(`Anfragen außerhalb des Unterordners: ${JSON.stringify([...new Set(anfragen.filter((p) => !p.startsWith(UNTERORDNER)))])}`);
+  teil = 'immer';
   await schritt('Keine Fehler in der Konsole', async () => {
     // Die gesperrte Datei und der ausgeschaltete Server gehören zur Prüfung.
     assert.deepEqual([...new Set(konsole)].filter((z) => !/404|ERR_CONNECTION_REFUSED|ERR_FAILED/.test(z)), []);

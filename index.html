@@ -26,15 +26,60 @@
   <section id="training" aria-labelledby="titel-training">
     <h1 id="titel-training">Training</h1>
     <div class="ruhe" id="kein-training" hidden>
+      <p id="start-hinweis" role="status"></p>
       <p>Starte dein Training, dann wählst du die erste Übung.</p>
       <p id="start-fehler" role="alert"></p>
       <button class="haupt" id="training-starten" type="button">Training starten</button>
     </div>
+    <div class="ruhe" id="vergessen" hidden>
+      <h2>Trainierst du noch?</h2>
+      <p id="vergessen-text"></p>
+      <button class="neben" id="fortsetzen" type="button">Fortsetzen</button>
+      <a class="leise" href="#verwerfen">Training verwerfen</a>
+      <a class="haupt" id="vergessen-beenden" href="#beenden">Training beenden</a>
+    </div>
     <div id="laufendes"></div>
+  </section>
+  <section id="ordnen" data-reiter="training" aria-labelledby="titel-ordnen" hidden>
+    <a class="zurueck" href="#training">‹ Training</a>
+    <h1 id="titel-ordnen">Ordnen</h1>
+    <p id="ordnen-fehler" role="alert"></p>
+    <p id="ordnen-leer">Keine Übung mehr im Training.</p>
+    <h2 id="ordnen-saetze-titel">Sätze</h2>
+    <ul class="ordnung" id="ordnen-saetze"></ul>
+    <h2>Übungen</h2>
+    <ul class="ordnung" id="ordnen-uebungen"></ul>
+    <div id="ordnen-hinweis" role="status"></div>
+  </section>
+  <section id="beenden" data-reiter="training" aria-labelledby="titel-beenden" hidden>
+    <a class="zurueck" href="#training">‹ Weiter trainieren</a>
+    <h1 id="titel-beenden">Training beenden</h1>
+    <form class="felder" id="beenden-form" novalidate>
+      <dl class="werte">
+        <div><dt id="ende-dauer"></dt><dd id="ende-wann"></dd></div>
+        <div><dt id="ende-saetze"></dt><dd id="ende-aufwaermen"></dd></div>
+      </dl>
+      <fieldset id="nachtrag" hidden></fieldset>
+      <label for="trainingsname">Name</label>
+      <input id="trainingsname" type="text" maxlength="60" autocomplete="off" enterkeyhint="done">
+      <p class="kasten" id="unvollstaendig"></p>
+      <div class="kasten" id="offene" hidden></div>
+      <p class="kasten" id="nichts-fertig" hidden>Ohne fertigen Satz wird das Training nicht gespeichert. Hak zuerst einen Satz ab oder verwirf es.</p>
+      <p id="beenden-fehler" role="alert"></p>
+      <a class="leise" href="#verwerfen">Training verwerfen</a>
+      <button class="haupt" id="beenden-speichern" type="submit">Beenden und speichern</button>
+    </form>
+  </section>
+  <section id="verwerfen" data-reiter="training" aria-labelledby="titel-verwerfen" hidden>
+    <h1 id="titel-verwerfen">Training verwerfen?</h1>
+    <p id="verwerfen-text"></p>
+    <p id="verwerfen-fehler" role="alert"></p>
+    <button class="neben" id="verwerfen-ja" type="button">Ja, verwerfen</button>
+    <a class="haupt" href="#training">Behalten</a>
   </section>
   <section id="verlauf" aria-labelledby="titel-verlauf" hidden>
     <h1 id="titel-verlauf">Verlauf</h1>
-    <p>Noch kein Training. Dein erstes steht hier, sobald du es beendet hast.</p>
+    <p id="verlauf-text">Noch kein Training. Dein erstes steht hier, sobald du es beendet hast.</p>
   </section>
   <section id="mehr" aria-labelledby="titel-mehr" hidden>
     <h1 id="titel-mehr">Mehr</h1>

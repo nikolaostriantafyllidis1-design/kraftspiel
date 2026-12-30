@@ -1,8 +1,12 @@
 // Ansicht des laufenden Trainings: immer genau ein Satz groß im Bild.
 // Regelnummern beziehen sich auf Abschnitt 5 im Umsetzungsplan.
+import { neuesTraining } from '../ablauf-regeln.js'
 import { anzahlSaetze, leseKg, leseSek, leseWdh, letztesMal, vorschlag } from '../rechnen.js'
 import { neueId, speicher } from '../speicher.js'
 import { GERAETE } from '../uebungen.js'
+import { abschlussansicht } from './abschluss.js'
+import { ordnenansicht } from './ordnen.js'
+import { bau, satzName, satzNummer, satzText, zahlText } from './teile.js'
 
 const FELDER = {
   kg: { lese: leseKg, tastatur: 'decimal', schritt: 2.5, von: 0, name: 'Gewicht', hilfe: 'Nur Zahlen wie 82,5' },
@@ -13,25 +17,46 @@ const FELDER_JE_ART = { gewicht: ['kg', 'wdh'], koerpergewicht: ['kg', 'wdh'], z
 const PFLICHT_JE_ART = { gewicht: ['kg', 'wdh'], koerpergewicht: ['wdh'], zeit: ['sek'] }
 const SPERRE_MS = 500
 
-const zahlText = (wert) => (wert === null || wert === undefined ? '' : String(wert).replace('.', ','))
 const istKurzhantel = (uebung) => uebung.geraet === 'kurzhantel'
-
-function bau(art, eigenschaften = {}, ...kinder) {
-  const element = Object.assign(document.createElement(art), eigenschaften)
-  element.append(...kinder)
-  return element
-}
 
 // Der Reiter „Training“: ohne laufendes Training die Taste zum Starten, sonst die Sätze.
 // `oeffneWahl` zeigt die Übungsliste, die gewählte Übung kommt über `nimmUebungAuf` zurück.
-export function trainingsansicht({ findeUebung, oeffneWahl, beiStart }) {
+export function trainingsansicht({ findeUebung, oeffneWahl, beiWechsel }) {
   const ruhe = document.getElementById('kein-training')
   const behaelter = document.getElementById('laufendes')
   const ueberschrift = document.getElementById('titel-training')
   const starten = document.getElementById('training-starten')
   const startfehler = document.getElementById('start-fehler')
+  const starthinweis = document.getElementById('start-hinweis')
+  const vergessen = document.getElementById('vergessen')
   let ansicht = null
   let letztesLaden = 0
+  let beendetUm = -Infinity
+  const aktuelles = () => ansicht
+  const nenne = (id) => findeUebung(id)?.name ?? 'Unbekannte Übung'
+  const ordnen = ordnenansicht({ aktuelles, nenne })
+  const abschluss = abschlussansicht({
+    aktuelles, nenne,
+    async beiEnde(meldung) {
+      ansicht?.schliesse()
+      ansicht = null
+      ordnen.vergiss()
+      await lade()
+      starthinweis.textContent = meldung
+      beendetUm = performance.now()
+      beiWechsel()
+    },
+  })
+
+  // Welcher der drei Zustände im Reiter steht: Ruhe, die Frage nach einem vergessenen Training oder die Sätze.
+  function zeigeZustand() {
+    const frage = abschluss.vergessen()
+    ruhe.hidden = Boolean(ansicht)
+    vergessen.hidden = !frage
+    behaelter.hidden = frage
+    // Während des Trainings zählt jede Zeile auf dem Schirm.
+    ueberschrift.classList.toggle('nur-vorlesen', Boolean(ansicht))
+  }
 
   async function lade() {
     const nr = ++letztesLaden
@@ -46,21 +71,30 @@ export function trainingsansicht({ findeUebung, oeffneWahl, beiStart }) {
     if (nr !== letztesLaden) return
     ansicht?.schliesse()
     ansicht = training && zeigeTraining({ behaelter, training, fertige, findeUebung, oeffneWahl })
-    ruhe.hidden = Boolean(training)
-    // Während des Trainings zählt jede Zeile auf dem Schirm.
-    ueberschrift.classList.toggle('nur-vorlesen', Boolean(training))
+    zeigeZustand()
+    zeigeVerlauf(fertige.length)
+    ordnen.zeige(location.hash)
+    abschluss.zeige(location.hash)
+  }
+
+  // Bis zur Liste aus Paket 10 sagt der Reiter wenigstens, dass nichts verloren ist.
+  function zeigeVerlauf(anzahl) {
+    if (!anzahl) return
+    document.getElementById('verlauf-text').textContent = `${anzahl === 1 ? '1 Training ist' : `${anzahl} Trainings sind`} gespeichert. Ansehen kannst du sie hier bald.`
   }
 
   starten.addEventListener('click', async () => {
+    // Eben lag hier noch „Beenden und speichern“. Ein Doppeltipp startet kein neues Training.
+    if (performance.now() - beendetUm < SPERRE_MS) return
     starten.disabled = true
     startfehler.textContent = ''
+    starthinweis.textContent = ''
     try {
-      await speicher.starteTraining({
-        id: neueId(), name: '', planId: null, start: Date.now(), ende: null, status: 'laeuft', notiz: '', uebungen: [],
-      })
+      await speicher.starteTraining(neuesTraining({ id: neueId(), jetzt: Date.now() }))
+      abschluss.vergiss()
       await lade()
       behaelter.querySelector('.haupt')?.focus()
-      beiStart()
+      beiWechsel()
     } catch (fehler) {
       startfehler.textContent = fehler.message
     } finally {
@@ -68,12 +102,29 @@ export function trainingsansicht({ findeUebung, oeffneWahl, beiStart }) {
     }
   })
 
+  document.getElementById('fortsetzen').addEventListener('click', () => {
+    abschluss.setzeFort()
+    zeigeZustand()
+    ansicht.auffrischen()
+    behaelter.querySelector('.haupt').focus({ preventScroll: true })
+  })
+  // Das Handy holt die App oft nach Stunden so zurück, wie sie war, ohne neu zu laden.
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'visible') zeigeZustand()
+  })
+
   return {
     lade,
     laeuft: () => Boolean(ansicht),
     nimmUebungAuf: (id) => ansicht?.nimmUebungAuf(id),
     // Alte Werte und Übungsnamen können sich in den anderen Reitern geändert haben.
-    auffrischen: () => ansicht?.auffrischen(),
+    auffrischen() {
+      if (!ansicht) return
+      zeigeZustand()
+      ansicht.auffrischen()
+      ordnen.zeige(location.hash)
+      abschluss.zeige(location.hash)
+    },
   }
 }
 
@@ -94,6 +145,8 @@ function zeigeTraining({
   const stoerung = bau('p', { className: 'stoerung', hidden: true })
   stoerung.setAttribute('role', 'alert')
   const hinzu = bau('button', { type: 'button', className: 'hinzu', textContent: 'Übung hinzufügen' })
+  const ordnen = bau('a', { href: '#ordnen', textContent: 'Ordnen' })
+  const beenden = bau('a', { href: '#beenden', textContent: 'Beenden' })
   const vor = bau('button', { type: 'button', textContent: '‹' })
   const nach = bau('button', { type: 'button', textContent: '›' })
   vor.setAttribute('aria-label', 'Vorige Übung')
@@ -113,7 +166,7 @@ function zeigeTraining({
   const leer = bau('p', { className: 'leer', textContent: 'Noch keine Übung. Füg deine erste hinzu.' })
   const satzTeil = bau('div', { className: 'satzteil' }, wahl, kacheln, artTaste, zahlen, alt)
   const lauf = bau('div', { className: 'lauf' }, stoerung,
-    bau('div', { className: 'kopf' }, hinzu), leer, satzTeil, status, haupt)
+    bau('div', { className: 'kopf' }, hinzu, ordnen, beenden), leer, satzTeil, status, haupt)
   behaelter.replaceChildren(lauf)
 
   function baueZeile(feld) {
@@ -144,13 +197,34 @@ function zeigeTraining({
   const letztes = (id) => letztesMal(fertige, id)
   const felderVon = (id) => FELDER_JE_ART[uebungZu(id).art]
   const pflichtVon = (id) => PFLICHT_JE_ART[uebungZu(id).art]
-  const vorschlagFuer = (feld) => vorschlag(eintrag().saetze, b, feld, letztes(eintrag().uebungId))
+  const vorschlagFuer = (feld, i = a, j = b) => vorschlag(training.uebungen[i].saetze, j, feld, letztes(training.uebungen[i].uebungId))
   const neuerSatz = (art) => ({ id: neueId('satz-'), art, kg: null, wdh: null, sek: null, fertig: false, fertigUm: null })
   const ersterOffener = (stelle) => Math.max(0, training.uebungen[stelle].saetze.findIndex((s) => !s.fertig))
 
-  function nummer(saetze, stelle) {
-    if (saetze[stelle].art === 'aufwaermen') return 'W'
-    return String(saetze.slice(0, stelle + 1).filter((s) => s.art !== 'aufwaermen').length)
+  // Was ein Haken eintragen würde: getippte Werte, sonst der graue Vorschlag. Dazu die Felder, die dafür fehlen.
+  function werteFuer(i, j) {
+    const { uebungId, saetze } = training.uebungen[i]
+    const werte = {}
+    const fehlend = []
+    for (const feld of felderVon(uebungId)) {
+      const falsch = ungueltig.has(schluessel(saetze[j], feld))
+      werte[feld] = saetze[j][feld] ?? vorschlagFuer(feld, i, j)
+      if (falsch || (werte[feld] === null && pflichtVon(uebungId).includes(feld))) fehlend.push(feld)
+    }
+    return { werte, fehlend }
+  }
+
+  // Offene Sätze, in denen etwas getippt ist (Regel 12). Die 0 von „Ohne Zusatzgewicht“ allein zählt nicht.
+  function eingetippte() {
+    return training.uebungen.flatMap(({ uebungId, saetze }, i) => saetze.flatMap((satz, j) => {
+      const getippt = satz.kg > 0 || pflichtVon(uebungId).some((f) => satz[f] !== null)
+        || felderVon(uebungId).some((f) => ungueltig.has(schluessel(satz, f)))
+      if (satz.fertig || !getippt) return []
+      const { werte, fehlend } = werteFuer(i, j)
+      const uebung = uebungZu(uebungId)
+      const ganz = fehlend.length === 0
+      return [{ satzId: satz.id, ort: `${uebung.name}, ${satzName(saetze, j)}`, werte: ganz ? werte : null, wert: ganz ? satzText(werte, uebung.art) : '' }]
+    }))
   }
 
   // Erst weiter hinten suchen, dann von vorn. So gehen ausgelassene Sätze nicht unter.
@@ -166,9 +240,11 @@ function zeigeTraining({
     try {
       await speicher.speichereLaufendes(structuredClone(training))
       if (nr === letzteSicherung) stoerung.hidden = true
+      return ''
     } catch (fehler) {
       stoerung.textContent = `Nicht gespeichert. ${fehler.message}`
       stoerung.hidden = false
+      return stoerung.textContent
     }
   }
 
@@ -253,13 +329,7 @@ function zeigeTraining({
       beiHakenZurueck({ uebungId, satzId: satz.id })
       zeichne()
     } else {
-      const werte = {}
-      const fehlend = []
-      for (const feld of felderVon(uebungId)) {
-        const falsch = ungueltig.has(schluessel(satz, feld))
-        werte[feld] = satz[feld] ?? vorschlagFuer(feld)
-        if (falsch || (werte[feld] === null && pflichtVon(uebungId).includes(feld))) fehlend.push(feld)
-      }
+      const { werte, fehlend } = werteFuer(a, b)
       if (fehlend.length) {
         for (const feld of fehlend) markiert.add(schluessel(satz, feld))
         zeichne()
@@ -300,6 +370,22 @@ function zeigeTraining({
     gehe(training.uebungen.length - 1, 0)
   }
 
+  // Eine Änderung von außen (Ordnen, Name). Gewählt bleibt derselbe Satz, sonst rückt der nächste nach.
+  function ersetze(neu) {
+    const uebungId = eintrag()?.uebungId
+    const satzId = eintrag()?.saetze[b]?.id
+    Object.assign(training, neu)
+    gemerkt = null
+    const stelle = training.uebungen.findIndex((u) => u.uebungId === uebungId)
+    a = stelle >= 0 ? stelle : Math.max(0, Math.min(a, training.uebungen.length - 1))
+    if (eintrag()) {
+      const satz = eintrag().saetze.findIndex((s) => s.id === satzId)
+      b = satz >= 0 ? satz : stelle >= 0 ? Math.min(b, eintrag().saetze.length - 1) : ersterOffener(a)
+    } else b = 0
+    zeichne()
+    return sichere()
+  }
+
   function neuerSatzDazu() {
     const { saetze } = eintrag()
     saetze.push(neuerSatz('normal'))
@@ -317,18 +403,12 @@ function zeigeTraining({
   }
 
   // --- Zeichnen: Elemente bleiben stehen, nur ihr Inhalt ändert sich ---------
-  function satzText(satz, art) {
-    if (art === 'zeit') return `${zahlText(satz.sek)} s`
-    if (art === 'koerpergewicht') return satz.kg ? `+${zahlText(satz.kg)} × ${satz.wdh}` : `${satz.wdh} Wdh.`
-    return `${zahlText(satz.kg)} × ${satz.wdh}`
-  }
-
   function zeichneKacheln(saetze, art) {
     while (kacheln.children.length > saetze.length + 1) kacheln.firstChild.remove()
     while (kacheln.children.length < saetze.length + 1) kacheln.prepend(bau('button', { type: 'button' }, bau('b'), bau('span')))
     saetze.forEach((satz, i) => {
       const kachel = kacheln.children[i]
-      const nr = nummer(saetze, i)
+      const nr = satzNummer(saetze, i)
       kachel.className = satz.fertig ? 'fertig' : ''
       kachel.firstChild.textContent = `${nr === 'W' ? 'W' : `Satz ${nr}`}${satz.fertig ? ' ✓' : ''}`
       kachel.lastChild.textContent = satz.fertig ? satzText(satz, art) : 'offen'
@@ -381,25 +461,27 @@ function zeigeTraining({
     hinzu.hidden = !hatUebung
     if (!hatUebung) {
       haupt.textContent = 'Übung hinzufügen'
+      haupt.classList.remove('abgehakt')
+      status.textContent = ''
       return
     }
     const { uebungId, saetze } = eintrag()
     const uebung = uebungZu(uebungId)
     const satz = satzJetzt()
-    const nr = nummer(saetze, b)
+    const benannt = satzName(saetze, b)
     name.textContent = uebung.name
     geraet.textContent = [GERAETE[uebung.geraet], `Übung ${a + 1} von ${training.uebungen.length}`].filter(Boolean).join(', ')
     vor.disabled = a === 0
     nach.disabled = a === training.uebungen.length - 1
     zeichneKacheln(saetze, uebung.art)
-    artTaste.firstChild.textContent = nr === 'W' ? 'Aufwärmsatz' : `Satz ${nr}`
-    artTaste.lastChild.textContent = nr === 'W' ? 'Wieder normal' : 'Zum Aufwärmsatz machen'
+    artTaste.firstChild.textContent = benannt
+    artTaste.lastChild.textContent = satz.art === 'aufwaermen' ? 'Wieder normal' : 'Zum Aufwärmsatz machen'
     for (const feld of Object.keys(FELDER)) zeichneZeile(feld, uebung, satz)
     ohneTaste.hidden = uebung.art !== 'koerpergewicht'
     ohneTaste.disabled = !ohneTaste.hidden && !(satz.kg ?? vorschlagFuer('kg')) && !ungueltig.has(schluessel(satz, 'kg'))
     alt.textContent = letztesText(uebung, satz, saetze)
     haupt.classList.toggle('abgehakt', satz.fertig)
-    haupt.textContent = satz.fertig ? 'Haken zurücknehmen' : `✓ ${nr === 'W' ? 'Aufwärmsatz' : `Satz ${nr}`} fertig`
+    haupt.textContent = satz.fertig ? 'Haken zurücknehmen' : `✓ ${benannt} fertig`
     if (training.uebungen.every((u) => u.saetze.every((s) => s.fertig))) status.textContent = 'Alle Sätze sind fertig.'
     else if (status.textContent === 'Alle Sätze sind fertig.') status.textContent = ''
   }
@@ -427,6 +509,11 @@ function zeigeTraining({
   zeichne()
 
   return {
+    training,
+    eingetippte,
+    ersetze,
+    gewaehlteUebung: () => eintrag()?.uebungId,
+    artVon: (id) => uebungZu(id).art,
     nimmUebungAuf,
     async auffrischen() {
       fertige = await speicher.leseFertige().catch(() => fertige)

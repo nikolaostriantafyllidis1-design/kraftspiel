@@ -3,7 +3,7 @@
 .lauf p { color: var(--leise) }
 .lauf .stoerung { background: var(--text); color: var(--grund); font-weight: 600; padding: 12px 16px; border-radius: 10px; margin-bottom: 8px }
 .lauf .kopf { display: flex; justify-content: space-between; align-items: center }
-.lauf .hinzu { min-height: 48px; font-size: 16px; text-decoration: underline; text-underline-offset: 4px }
+.lauf .kopf > * { min-width: 48px; min-height: 48px; display: inline-flex; align-items: center; justify-content: center; font-size: 16px; text-decoration: underline; text-underline-offset: 4px }
 /* Füllt den freien Platz, damit die Taste darunter in Reichweite des Daumens liegt */
 .lauf .leer { flex: 1; font-size: 19px; padding-top: 16px }
 .lauf .satzteil { flex: 1; display: flex; flex-direction: column; min-width: 0 }
@@ -61,3 +61,42 @@
   .lauf .alt { padding: 0 }
   .lauf .haupt { min-height: 60px }
 }
+
+/* --- Vergessenes Training, Beenden, Verwerfen, Ordnen ------------------------ */
+.ruhe h2 { font-size: 30px; font-weight: 600; line-height: 1.15; letter-spacing: -.02em; margin: 8px 0 12px }
+#start-hinweis { margin-bottom: 12px; color: var(--text); font-weight: 600 }
+#start-hinweis:empty, #verwerfen-fehler:empty, #beenden-fehler:empty, #ordnen-fehler:empty, .kasten:empty { display: none }
+#verwerfen-fehler, #beenden-fehler, #ordnen-fehler { margin: 16px 0 0; color: var(--text); font-weight: 600 }
+.leise { align-self: center; min-height: 48px; padding: 8px 16px; display: grid; place-content: center; color: var(--leise); text-decoration: underline; text-underline-offset: 4px }
+.kasten { margin-top: 16px; padding: 12px 16px; border: 2px solid var(--rand); border-radius: 10px; color: var(--text) }
+.kasten b { font-weight: 600 }
+.kasten ul { margin-top: 4px; padding-left: 20px; color: var(--leise) }
+
+.werte { display: grid; grid-template-columns: 1fr 1fr; column-gap: 16px }
+.werte dt { font-size: 21px; font-weight: 600; line-height: 1.25 }
+.werte dd { margin: 0; color: var(--leise); font-size: 16px }
+#nachtrag { margin-top: 20px; padding: 0; border: 0; min-width: 0 }
+#nachtrag legend { padding: 0; font-weight: 600 }
+#nachtrag label { display: flex; align-items: center; gap: 8px; margin: 8px 0 0; min-height: 56px; color: var(--leise); cursor: pointer }
+#nachtrag b { display: block; color: var(--text); font-size: 19px; font-weight: 600 }
+input[type="checkbox"] { flex: none; appearance: none; width: 48px; min-height: 48px; margin: 0 0 0 -10px; padding: 0; border: 0; display: grid; place-content: center; cursor: pointer }
+input[type="checkbox"]::before { content: ""; box-sizing: border-box; width: 28px; height: 28px; display: grid; place-content: center; border: 2px solid var(--text); border-radius: 6px; font-weight: 700; line-height: 1 }
+input[type="checkbox"]:checked::before { content: "✓" / ""; background: var(--taste); color: var(--aufTaste) }
+
+/* Die Haupttaste bleibt über den Reitern stehen, der Rest scrollt dahinter weg */
+#beenden .haupt { position: sticky; bottom: calc(68px + env(safe-area-inset-bottom)); z-index: 1; min-height: 68px; box-shadow: 0 8px 0 10px var(--grund) }
+#beenden:not([hidden]) { padding-bottom: 8px }
+#beenden .leise { margin: 12px 0 }
+html:has(#beenden:not([hidden])) { scroll-padding-bottom: 160px }
+
+#ordnen h2 { margin-top: 20px; font-size: 19px; font-weight: 600 }
+.ordnung { list-style: none; padding: 0; margin-top: 8px; border-top: 1px solid var(--rand) }
+.ordnung li { display: grid; grid-template-columns: minmax(0, 1fr) 48px 48px 48px; align-items: center; min-height: 64px; padding: 6px 0; border-bottom: 1px solid var(--rand) }
+.ordnung b { display: block; font-weight: 600; line-height: 1.25; overflow-wrap: anywhere }
+.ordnung span { color: var(--leise); font-size: 15px }
+.ordnung button { height: 48px; font-size: 21px }
+.ordnung button:disabled { opacity: .3; cursor: default }
+#ordnen-hinweis { position: sticky; bottom: calc(68px + env(safe-area-inset-bottom)); margin-top: auto; padding: 8px 16px; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; column-gap: 16px; border-radius: 10px; background: var(--text); color: var(--grund); font-weight: 600 }
+#ordnen-hinweis:empty { display: none }
+#ordnen-hinweis button { min-height: 48px; text-align: left; text-decoration: underline; text-underline-offset: 4px }
+#ordnen-hinweis :focus-visible { outline-color: var(--grund) }
