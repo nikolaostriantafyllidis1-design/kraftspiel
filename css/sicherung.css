@@ -1,0 +1,23 @@
+/* Sicherung: Seite unter „Mehr“ und Erinnerung auf der Startseite */
+#si-hinweis:empty, #si-fehler:empty, #si-stand:empty { display: none }
+#si-hinweis { margin-top: 12px; color: var(--text); font-weight: 600 }
+#si-fehler { margin-top: 12px; color: var(--fehler); font-weight: 600 }
+#si-stand, #si-folge { margin-top: 16px; color: var(--text) }
+#si-wahl .haupt, #si-vorschau .haupt { width: 100%; margin-top: 16px }
+#si-wahl .haupt:disabled { opacity: .5 }
+.si-klein { margin-top: 12px; font-size: 16px }
+#si-wahl .neben { margin: 32px 0 0; cursor: pointer }
+#si-wahl:has(#si-datei:disabled) .neben { opacity: .5; cursor: default }
+/* Das Feld selbst ist unsichtbar, bleibt aber für Tastatur und Vorlesen da. */
+#si-datei { position: absolute; width: 48px; height: 48px; margin-top: -48px; opacity: 0; pointer-events: none }
+#si-wahl:has(#si-datei:focus-visible) .neben { outline: 3px solid var(--text); outline-offset: 3px }
+#si-vorschau { margin-top: 20px; padding-top: 16px; border-top: 1px solid var(--rand) }
+#si-vorschau h2 { font-size: 21px; font-weight: 600; line-height: 1.25 }
+#si-vorschau h2:focus { outline: none }
+#si-inhalt-liste { margin-top: 8px; padding: 0; list-style: none; color: var(--leise); font-size: 17px; line-height: 1.4 }
+#si-inhalt-liste li { padding: 6px 0; overflow-wrap: anywhere }
+#si-vorschau .neben { width: 100% }
+#erinnerung { margin-top: 16px }
+#erinnerung a { display: flex; width: fit-content; align-items: center; min-height: 48px; color: var(--text); font-weight: 600; text-decoration: underline; text-underline-offset: 4px }
+/* In der Vorschau zählt nur die Datei. So bleibt „Einspielen“ auch auf kleinen Handys im Blick. */
+#sicherung:has(#si-vorschau:not([hidden])) > p:not([role]) { display: none }

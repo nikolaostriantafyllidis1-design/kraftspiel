@@ -2,6 +2,7 @@
 import { fassungMelden } from './fassung-melden.js'
 import { speicher } from './speicher.js'
 import { zeigeDauer, zeigeOffline } from './ansichten/mehr.js'
+import { sicherungsansicht } from './ansichten/sicherung.js'
 import { trainingsansicht } from './ansichten/training.js'
 import { uebungswahl } from './ansichten/uebungswahl.js'
 import { verlaufsansicht } from './ansichten/verlauf.js'
@@ -24,6 +25,7 @@ const training = trainingsansicht({
   beiWechsel() {
     meldung.auffrischen()
     uebungen.lade()
+    sicherung.lade()
   },
 })
 const verlauf = verlaufsansicht({
@@ -32,6 +34,7 @@ const verlauf = verlaufsansicht({
   waehleUebung(id) { location.hash = `#verlauf-uebung/${encodeURIComponent(id)}` },
   beiAenderung: () => uebungen.lade(),
 })
+const sicherung = sicherungsansicht({ beiEingespielt: () => ladeAlles(true) })
 
 // Der Bereich steht in der Adresse. So bleibt er beim Neuladen und beim Zurückgehen stehen.
 // Unterseiten nennen in `data-reiter` den Reiter, zu dem sie gehören.
@@ -50,6 +53,7 @@ function zeigeBereich() {
   if (geladen) {
     nurImTraining()
     verlauf.zeige(location.hash)
+    sicherung.zeige(location.hash)
   }
 }
 
@@ -84,13 +88,14 @@ const meldung = fassungMelden({
 const fenster = document.querySelector('#fenster')
 async function ladeAlles(darf) {
   darfSchreiben = darf
-  for (const teil of document.querySelectorAll('#kein-training, #vergessen, #laufendes, #vt-inhalt, #vl-ja')) teil.inert = !darfSchreiben
+  for (const teil of document.querySelectorAll('#kein-training, #vergessen, #laufendes, #vt-inhalt, #vl-ja, #si-inhalt')) teil.inert = !darfSchreiben
   await uebungen.lade() // zuerst, das Training braucht die Namen eigener Übungen
   await training.lade(darf)
   geladen = true
   verlauf.vergiss()
   nurImTraining()
   verlauf.zeige(location.hash)
+  await sicherung.lade()
 }
 const hinweis = document.createElement('span')
 hinweis.textContent = 'Die App ist schon in einem anderen Fenster offen. Hier kannst du nur nachsehen.'

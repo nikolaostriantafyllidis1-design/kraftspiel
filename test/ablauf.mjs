@@ -67,7 +67,8 @@ async function browserAn() {
   browser = await chromium.launchPersistentContext(profil, { channel: 'msedge', headless: true, viewport: { width: 375, height: 700 } });
   browser.setDefaultTimeout(10000);
   browser.on('page', (seite) => {
-    seite.on('console', (m) => ['error', 'warning'].includes(m.type()) && konsole.push(m.text()));
+    // Die Download-Leiste von Edge meldet Eigenes, das hat mit der App nichts zu tun.
+    seite.on('console', (m) => ['error', 'warning'].includes(m.type()) && !m.text().startsWith('The resource edge://') && konsole.push(m.text()));
     seite.on('pageerror', (f) => konsole.push(String(f)));
   });
 }
@@ -1153,6 +1154,195 @@ try {
     }
     await seite.setViewportSize({ width: 375, height: 700 });
     await raeumeAuf();
+    assert.deepEqual(fehler, []);
+  });
+
+  // --- Sicherung --------------------------------------------------------------------
+  const allesVon = (s) => s.evaluate(async () => {
+    const d = await (await import(new URL('js/speicher.js', document.baseURI))).speicher.leseAlles();
+    for (const ablage of ['uebungen', 'trainings', 'plaene']) d[ablage].sort((a, b) => (a.id < b.id ? -1 : 1));
+    return d;
+  });
+  const ohneTeilen = (s) => s.evaluate(() => { navigator.canShare = () => false; });
+  const zurSicherung = async (s = seite) => {
+    await s.evaluate(() => { location.hash = '#sicherung'; });
+    await s.waitForSelector('#sicherung:not([hidden])');
+    await s.waitForFunction(() => document.querySelector('#si-stand').textContent !== '');
+  };
+  const gibDateiAus = async (s = seite) => {
+    await zurSicherung(s);
+    await ohneTeilen(s);
+    const [geladen] = await Promise.all([s.waitForEvent('download'), s.click('#si-ausgeben')]);
+    return { name: geladen.suggestedFilename(), text: readFileSync(await geladen.path(), 'utf8') };
+  };
+  const waehle = (s, text, name = 'sicherung.txt') => s.setInputFiles('#si-datei', { name, mimeType: 'text/plain', buffer: Buffer.from(text) });
+  const setzeLetzte = (tage) => seite.evaluate(async (t) => {
+    const { speicher } = await import(new URL('js/speicher.js', document.baseURI));
+    await speicher.setzeEinstellungen({ letzteSicherung: t === null ? null : Date.now() - t * 86400000 });
+  }, tage);
+
+  await schritt('Sicherung: ausgeben, auf leerem Gerät einspielen, alles ist gleich, auch das laufende Training', async () => {
+    await zweiTrainings();
+    await seite.evaluate(async () => {
+      const { speicher } = await import(new URL('js/speicher.js', document.baseURI));
+      const u = await speicher.legeUebungAn({ name: '<img src=x onerror=alert(1)>', muskel: 'ruecken', geraet: 'kabelzug', art: 'gewicht' });
+      const [t] = await speicher.leseFertige();
+      t.uebungen[0].uebungId = u.id;
+      t.uebungen[0].notiz = 'eng & <b>\n„langsam“';
+      await speicher.aendereFertiges(t);
+      await speicher.setzeEinstellungen({ jeUebung: { [u.id]: { pauseSek: 180, schrittKg: 1.25 } } });
+    });
+    await seite.click('nav >> text=Training');
+    await beginne();
+    await nimm(BANK);
+    await trage('70', '6');
+    await hake();
+    await wartetBis(async () => (await laufendes()).uebungen[0].saetze[0].fertig);
+    const { name, text } = await gibDateiAus();
+    assert.match(name, /^trainings-sicherung-\d{4}-\d\d-\d\d-\d{4}\.txt$/);
+    assert.match(await seite.textContent('#si-hinweis'), /Sicherung gespeichert/);
+    assert.equal(await seite.isDisabled('#si-datei'), true); // Während eines Trainings gesperrt
+    assert.equal(await seite.isVisible('#si-laeuft'), true);
+    await bild('s1-seite');
+    const alt = await allesVon(seite);
+
+    let zweitgeraet;
+    const geraet = await (zweitgeraet = await chromium.launch({ channel: 'msedge', headless: true })).newContext({ viewport: { width: 375, height: 700 }, locale: 'de-DE' });
+    try {
+      const neu = await geraet.newPage();
+      const fehler = [];
+      neu.on('dialog', (d) => { fehler.push('Fenster'); d.dismiss(); });
+      neu.on('pageerror', (f) => fehler.push(f.message));
+      await neu.goto(`http://127.0.0.1:${port}${UNTERORDNER}#sicherung`);
+      await neu.waitForFunction(() => /nichts zu sichern/.test(document.querySelector('#si-stand').textContent));
+      assert.equal(await neu.isDisabled('#si-ausgeben'), true);
+      await waehle(neu, text);
+      await neu.waitForSelector('#si-vorschau:not([hidden])');
+      const vorschau = await neu.textContent('#si-vorschau');
+      assert.match(vorschau, /2 Trainings mit 5 Sätzen, 11\. Juni 2026 bis 13\. Juni 2026/);
+      assert.match(vorschau, /laufendes Training/);
+      assert.match(vorschau, /Neu dazu kommen 3 Trainings und 1 eigene Übung/);
+      assert.equal((await allesVon(neu)).trainings.length, 0); // Erst ansehen, dann bestätigen
+      if (process.argv[2]) await neu.screenshot({ path: `${process.argv[2]}/s2-vorschau.png` });
+      await neu.click('#si-ja');
+      await neu.waitForFunction(() => /^Eingespielt: 3 Trainings und 1 eigene Übung/.test(document.querySelector('#si-hinweis').textContent));
+      assert.deepEqual(await allesVon(neu), alt);
+      await neu.click('nav >> text=Training');
+      await neu.waitForSelector('.lauf');
+      await neu.click('nav >> text=Verlauf');
+      await neu.locator('#verlauf-liste a').first().click();
+      await neu.waitForSelector('.vt-uebung');
+      assert.ok((await neu.locator('.vt-uebung h2').allTextContents()).includes('<img src=x onerror=alert(1)>'));
+      assert.equal(await neu.locator('.vt-uebung img').count(), 0);
+      assert.deepEqual(fehler, []);
+    } finally { await zweitgeraet.close(); }
+  });
+
+  await schritt('Sicherung: zusammenführen verliert nichts, Beschädigtes, Fremdes und Neueres ändert nichts', async () => {
+    await zweiTrainings();
+    const { text } = await gibDateiAus();
+    // Danach: eines verbessert, eines gelöscht, eines neu.
+    await seite.evaluate(async () => {
+      const { speicher } = await import(new URL('js/speicher.js', document.baseURI));
+      const [ober, beine] = await speicher.leseFertige();
+      await speicher.aendereFertiges({ ...ober, name: 'Verbessert' });
+      await speicher.loescheFertiges(beine.id);
+    });
+    await legeAb([['Neu', 1, [[BANK, [['normal', 85, 5]]]]]]);
+    await seite.reload();
+    await zurSicherung();
+    const vorher = await allesVon(seite);
+    const datei = JSON.parse(text);
+    for (const [falsch, muster] of [[text.slice(0, -20), /beschädigt/], ['Einkaufsliste', /keine Sicherung/], [JSON.stringify({ ...datei, version: 99 }), /neueren Fassung/],
+      [text.replace('"kg":80', '"kg":-5'), /Gewicht/]]) {
+      await waehle(seite, falsch);
+      await wartetBis(async () => muster.test(await seite.textContent('#si-fehler')));
+      assert.match(await seite.textContent('#si-fehler'), /nichts geändert/);
+      assert.equal(await seite.isVisible('#si-ja'), false);
+    }
+    await bild('s3-abgelehnt');
+    await waehle(seite, text);
+    await seite.waitForSelector('#si-ja');
+    assert.match(await seite.textContent('#si-folge'), /Neu dazu kommt 1 Training\. .*1 Training steht hier anders/);
+    await seite.click('#si-nein');
+    assert.deepEqual(await allesVon(seite), vorher);
+    // Klappt das Schreiben nicht, bleibt alles, wie es war.
+    await waehle(seite, text);
+    await seite.waitForSelector('#si-ja');
+    await seite.evaluate(async () => {
+      const { speicher } = await import(new URL('js/speicher.js', document.baseURI));
+      window.echt = speicher.ersetzeAlles;
+      speicher.ersetzeAlles = (d) => window.echt({ ...d, trainings: [...d.trainings, d.trainings[0]] });
+    });
+    await seite.click('#si-ja');
+    await wartetBis(async () => /unverändert/.test(await seite.textContent('#si-fehler')));
+    assert.deepEqual(await allesVon(seite), vorher);
+    await seite.evaluate(async () => { (await import(new URL('js/speicher.js', document.baseURI))).speicher.ersetzeAlles = window.echt; });
+    await waehle(seite, text);
+    await seite.click('#si-ja');
+    await wartetBis(async () => /^Eingespielt: 1 Training\.$/.test(await seite.textContent('#si-hinweis')));
+    assert.deepEqual((await fertige()).map((t) => t.name), ['Neu', 'Verbessert', 'Beine <i>']);
+    await waehle(seite, text);
+    await seite.waitForSelector('#si-vorschau:not([hidden])');
+    assert.match(await seite.textContent('#si-folge'), /alles schon da/);
+    assert.equal(await seite.isVisible('#si-ja'), false);
+    await seite.click('nav >> text=Verlauf');
+    await wartetBis(async () => (await seite.locator('#verlauf-liste b').allTextContents()).join() === 'Neu,Verbessert,Beine <i>');
+  });
+
+  await schritt('Sicherung: Erinnerung nach sieben Tagen mit neuen Trainings, Teilen-Menü, Abbruch zählt nicht', async () => {
+    await raeumeAuf();
+    const erinnert = async () => { await seite.reload(); await seite.waitForSelector('#kein-training:not([hidden])'); await seite.waitForTimeout(150); return seite.isVisible('#erinnerung'); };
+    await setzeLetzte(null);
+    assert.equal(await erinnert(), false); // nichts zu sichern
+    await setzeLetzte(8);
+    assert.equal(await erinnert(), false); // nichts Neues
+    await beginne(); await nimm(BANK); await trage('80', '8'); await hake();
+    await beende();
+    await wartetBis(() => seite.isVisible('#erinnerung')); // sofort nach dem Beenden
+    await bild('s4-erinnerung');
+    await setzeLetzte(6);
+    assert.equal(await erinnert(), false);
+    await setzeLetzte(8);
+    assert.equal(await erinnert(), true);
+    await seite.click('#erinnerung a');
+    await zurSicherung();
+    await seite.evaluate(() => {
+      window.matchMedia = () => ({ matches: true });
+      navigator.canShare = () => true;
+      navigator.share = async () => { throw new DOMException('', 'AbortError'); };
+    });
+    await seite.click('#si-ausgeben');
+    await wartetBis(async () => /Abgebrochen/.test(await seite.textContent('#si-hinweis')));
+    await seite.evaluate(() => { navigator.share = async ({ files }) => { window.geteilt = files[0].name; }; });
+    await seite.click('#si-ausgeben');
+    await wartetBis(async () => /weitergegeben/.test(await seite.textContent('#si-hinweis')));
+    assert.match(await seite.evaluate(() => window.geteilt), /\.txt$/);
+    await seite.click('nav >> text=Training');
+    assert.equal(await erinnert(), false);
+  });
+
+  await schritt('Sicherung bei 320 bis 430 px: kein Querlauf, Tippflächen ab 48 px, zweites Fenster gesperrt', async () => {
+    const fehler = [];
+    await zweiTrainings();
+    const { text } = await gibDateiAus();
+    await raeumeAuf();
+    for (const [breite, hoehe] of [[320, 568], [375, 667], [430, 932]]) {
+      await seite.setViewportSize({ width: breite, height: hoehe });
+      await zurSicherung();
+      for (const teil of ['seite', 'vorschau']) {
+        if (teil === 'vorschau') { await waehle(seite, text); await seite.waitForSelector('#si-ja'); }
+        const m = await masse(seite);
+        if (m.quer > 0 || m.tipp < 48) fehler.push(`${breite} ${teil}: ${JSON.stringify(m)}`);
+        await bild(`s5-${breite}-${teil}`);
+      }
+      await seite.click('#si-nein');
+    }
+    await seite.setViewportSize({ width: 375, height: 700 });
+    const zweite = await oeffne('#sicherung');
+    await zweite.waitForSelector('#fenster button');
+    await zweite.waitForFunction(() => document.querySelector('#si-inhalt').inert);
+    await zweite.close();
     assert.deepEqual(fehler, []);
   });
 
