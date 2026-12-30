@@ -12,7 +12,7 @@ Dem Nutzer die neue Übungsseite zeigen, dann Paket 14 (Workouts), 15 (Fortschri
 Stehen in `CLAUDE.md` und im Plan. Selbst gefüllte Lücken:
 - „W“ steht für Aufwärmsatz
 - Der Vorschlag „Satz darüber“ gilt nur bei gleicher Satzart
-- Eine halbe Sekunde nach einem Haken zählt kein zweiter, gerechnet ab dem Ende der Arbeit
+- Eine halbe Sekunde nach einem Haken zählt kein zweiter
 - Lange Zahlen wie 102,25 werden kleiner, die Zeile bleibt gleich hoch
 - Beim Beenden sind eingetippte Sätze zum Mitzählen vorgewählt
 - „Fortsetzen“ wird nicht gespeichert, nach einem Neustart fragt die App wieder
