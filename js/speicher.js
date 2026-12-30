@@ -7,7 +7,7 @@
 
 const ABLAGEN = ['uebungen', 'trainings', 'plaene', 'einstellungen']
 
-export const VORGABEN = { standardpauseSek: 90, ton: true, letzteSicherung: null, laufendePause: null, jeUebung: {} }
+export const VORGABEN = { standardpauseSek: 90, ton: true, letzteSicherung: null, laufendePause: null, jeUebung: {}, workoutFolge: [] }
 
 // Schritt 0 führt von nichts zu Fassung 1, Schritt 1 von Fassung 1 zu 2 und so weiter.
 // Neue Schritte nur hinten anhängen, alte nie ändern. Ein Schritt wandelt Daten um und löscht keine.
@@ -367,6 +367,21 @@ export function erstelleSpeicher({ name = 'fitness-app', umwandlungen = UMWANDLU
         verlange(alt, 'nicht-gefunden')
         ablage('uebungen').put({ ...alt, archiviert })
       })),
+
+    // --- Workouts ----------------------------------------------------------------
+    // Nur eigene, geänderte und gelöschte mitgelieferte. Welche mitgeliefert sind, steht in workouts.js.
+    lesePlaene: () => lies(['plaene'], (ablage, nach, antworte) => nach(ablage('plaene').getAll(), antworte)),
+
+    speicherePlan: (plan) => schreibe(['plaene'], plan,
+      (daten) => {
+        pruefeId(daten)
+        verlange(typeof daten.name === 'string' && daten.name.trim() !== '' && Array.isArray(daten.uebungen))
+      },
+      (kopie, ablage) => { ablage('plaene').put(kopie) }),
+
+    // Mehrere in einem Vorgang: alle oder keiner.
+    loeschePlaene: (ids) => schreibe(['plaene'], ids, (daten) => verlange(Array.isArray(daten)),
+      (kopie, ablage) => { for (const id of kopie) ablage('plaene').delete(id) }),
 
     // --- Einstellungen -----------------------------------------------------------
     leseEinstellungen: () => lies(['einstellungen'], (ablage, nach, antworte) =>

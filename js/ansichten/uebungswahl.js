@@ -1,5 +1,5 @@
 // Übungen suchen, nach Muskel filtern, eigene anlegen, umbenennen und ausblenden.
-// Dieselbe Liste dient unter „Mehr“ zum Ansehen und im Training zum Auswählen.
+// Dieselbe Liste dient unter „Mehr“ zum Ansehen, im Training, im Verlauf und für Workouts zum Auswählen.
 import { speicher } from '../speicher.js'
 import { suche } from '../suche.js'
 import { ARTEN, BEREICHE, GERAETE, MUSKELN, UEBUNGEN } from '../uebungen.js'
@@ -13,6 +13,10 @@ function fuelle(auswahl, werte) {
   for (const [wert, text] of Object.entries(werte)) auswahl.add(new Option(text, wert))
 }
 
+// Wofür die Liste da ist, steht in der Adresse. So stimmt es auch nach dem Neuladen.
+const zweckVon = (adresse) => (adresse === '#uebung-dazu' ? 'training' : /^#(verlauf|workout)-uebung\//.exec(adresse)?.[1] ?? '')
+const REITER = { training: 'training', workout: 'training', verlauf: 'verlauf' }
+
 export function uebungswahl({ beiWahl }) {
   const text = feld('suchtext')
   const zahl = feld('trefferzahl')
@@ -22,8 +26,8 @@ export function uebungswahl({ beiWahl }) {
   const namensfehler = feld('name-fehler')
   const speicherfehler = feld('speicherfehler')
   const hinweis = feld('ausgeblendet')
-  let auswahl = '' // 'training' oder 'verlauf': Tippen wählt die Übung dafür
-  let zurueckZurListe = '' // Adresse der Auswahl aus dem Verlauf, samt Kennung des Trainings
+  let auswahl = '' // 'training', 'verlauf' oder 'workout': Tippen wählt die Übung dafür
+  let zurueckZurListe = '' // Adresse der Auswahl, bei Verlauf und Workout samt Kennung
   let eigene = []
   let zuletzt = []
   let gewaehlt = null // die eigene Übung, die gerade geändert wird
@@ -85,15 +89,18 @@ export function uebungswahl({ beiWahl }) {
 
   // --- Seite einer Übung -----------------------------------------------------------
   function oeffneSeite(adresse) {
-    const [seite, kennung] = adresse.split('/')
+    const [seite, ...kennungen] = adresse.split('/')
+    const kennung = kennungen.at(-1)
     offen = null
-    if (!kennung || !['#uebung', '#training-uebung'].includes(seite)) return
+    if (!kennung || !['#uebung', '#training-uebung', '#workout-anleitung'].includes(seite)) return
     try { offen = decodeURIComponent(kennung) } catch { offen = '' }
-    const ausTraining = seite === '#training-uebung'
-    feld('uebung').dataset.reiter = ausTraining ? 'training' : auswahl || 'mehr'
+    // Aus dem Training oder einem Workout heraus wird nur nachgesehen, nichts gewählt.
+    const [ziel, wohin] = { '#training-uebung': ['#training', '‹ Training'], '#workout-anleitung': [`#workout/${kennungen[0]}`, '‹ Workout'] }[seite]
+      ?? [auswahl ? zurueckZurListe : '#uebungen', '‹ Übungen']
+    feld('uebung').dataset.reiter = seite === '#uebung' ? REITER[auswahl] ?? 'mehr' : 'training'
     const raus = document.querySelector('#uebung .zurueck')
-    raus.href = ausTraining ? '#training' : { training: '#uebung-dazu', verlauf: zurueckZurListe }[auswahl] ?? '#uebungen'
-    raus.textContent = ausTraining ? '‹ Training' : '‹ Übungen'
+    raus.href = ziel
+    raus.textContent = wohin
     zeichneSeite()
   }
 
@@ -110,27 +117,28 @@ export function uebungswahl({ beiWahl }) {
         umbenennen.elements.name.value = uebung.name
       } }))
     }
-    if (auswahl && !location.hash.startsWith('#training-uebung/')) {
+    if (auswahl) {
       unten.push(bau('button', { type: 'button', className: 'haupt', id: 'uebung-nehmen', textContent: 'Hinzufügen', onclick: () => beiWahl(uebung.id, auswahl) }))
     }
     zeigeUebung(inhalt, uebung, ...unten)
   }
 
-  // Die Adresse entscheidet, wofür die Liste da ist. So stimmt es auch nach dem Neuladen.
   function stelleEin(adresse) {
-    const jetzt = adresse === '#uebung-dazu' ? 'training' : adresse.startsWith('#verlauf-uebung/') ? 'verlauf' : adresse === '#uebung-neu' || adresse.startsWith('#uebung/') ? auswahl : ''
-    if (auswahl === 'verlauf' || jetzt === 'verlauf') zurueckZurListe = adresse.startsWith('#verlauf-uebung/') ? adresse : zurueckZurListe
+    const zweck = zweckVon(adresse)
+    if (zweck) zurueckZurListe = adresse
+    // „Eigene Übung“ und die Seite einer Übung gehören zu der Auswahl, aus der sie kommen.
+    const jetzt = adresse === '#uebung-neu' || adresse.startsWith('#uebung/') ? auswahl : zweck
     if (jetzt === auswahl) return oeffneSeite(adresse)
     auswahl = jetzt
     text.value = ''
     bereich = ''
     hinweis.textContent = ''
-    for (const id of ['uebungen', 'uebung-neu']) feld(id).dataset.reiter = auswahl || 'mehr'
+    for (const id of ['uebungen', 'uebung-neu']) feld(id).dataset.reiter = REITER[auswahl] ?? 'mehr'
     feld('titel-uebungen').textContent = auswahl ? 'Übung hinzufügen' : 'Übungen'
     const raus = document.querySelector('#uebungen .zurueck')
-    raus.href = { training: '#training', verlauf: zurueckZurListe.replace('-uebung/', '-training/') }[auswahl] ?? '#mehr'
-    raus.textContent = { training: '‹ Training', verlauf: '‹ Verlauf' }[auswahl] ?? '‹ Mehr'
-    document.querySelector('#uebung-neu .zurueck').href = { training: '#uebung-dazu', verlauf: zurueckZurListe }[auswahl] ?? '#uebungen'
+    raus.href = { training: '#training', verlauf: zurueckZurListe.replace('-uebung/', '-training/'), workout: zurueckZurListe.replace('-uebung/', '/') }[auswahl] ?? '#mehr'
+    raus.textContent = { training: '‹ Training', verlauf: '‹ Verlauf', workout: '‹ Workout' }[auswahl] ?? '‹ Mehr'
+    document.querySelector('#uebung-neu .zurueck').href = auswahl ? zurueckZurListe : '#uebungen'
     zeige()
     oeffneSeite(adresse)
   }
@@ -269,7 +277,7 @@ export function uebungswahl({ beiWahl }) {
   return { lade, stelleEin, waehltAus: () => auswahl, finde: nachKennung,
     // Von der Seite einer Übung geht es an dieselbe Stelle der Liste zurück.
     nimmStelle(adresse) {
-      const wohin = ['#uebungen', '#uebung-dazu'].includes(adresse) || adresse.startsWith('#verlauf-uebung/') ? stelle : 0
+      const wohin = adresse === '#uebungen' || zweckVon(adresse) ? stelle : 0
       if (!adresse.startsWith('#uebung/')) stelle = 0
       return wohin
     } }

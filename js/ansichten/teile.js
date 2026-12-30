@@ -45,3 +45,27 @@ export function wannText(ms, jetzt) {
   if (tag.toDateString() === gestern.toDateString()) return `gestern um ${uhrText(ms)}`
   return `am ${tag.getDate()}.${tag.getMonth() + 1}. um ${uhrText(ms)}`
 }
+
+// Eine Zeile zum Umsortieren und Löschen, für Sätze, Übungen und Workouts.
+// `ziel` macht den Namen zum Link, ohne `entferne` fehlt die Taste zum Löschen.
+export function ordnungszeile({ liste, schluessel, name, angabe, ziel, stelle, anzahl, verschiebe, entferne }) {
+  const taste = (zeichen, was, tun, aus = false) => {
+    const t = bau('button', { type: 'button', textContent: zeichen, disabled: aus, onclick: tun })
+    t.setAttribute('aria-label', `${name} ${was}`)
+    return t
+  }
+  const schiebe = (um, richtung) => () => {
+    verschiebe(stelle + um)
+    // Die Zeile ist neu gezeichnet. Der Fokus bleibt bei ihr, auch am Rand.
+    const [hoch, runter] = liste.querySelector(`[data-schluessel="${CSS.escape(schluessel)}"]`).querySelectorAll('button')
+    const dran = richtung === 'hoch' ? hoch : runter
+    ;(dran.disabled ? (dran === hoch ? runter : hoch) : dran).focus({ preventScroll: true })
+  }
+  const text = [bau('b', { textContent: name }), bau('span', { textContent: angabe })]
+  const li = bau('li', {}, ziel ? bau('a', { href: ziel }, ...text) : bau('div', {}, ...text),
+    taste('↑', 'nach oben', schiebe(-1, 'hoch'), stelle === 0),
+    taste('↓', 'nach unten', schiebe(1, 'runter'), stelle === anzahl - 1))
+  if (entferne) li.append(taste('✕', 'löschen', entferne))
+  li.dataset.schluessel = schluessel
+  return li
+}

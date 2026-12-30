@@ -161,12 +161,30 @@ const pruefungen = {
     gleich(await s.leseEinstellungen(), { ...VORGABEN, ton: false, laufendePause: { endeUm: 5 } })
     gleich(await code(s.setzeEinstellungen({ tonn: true })), 'ungueltig')
   },
+  async 'Workouts: speichern, ersetzen, löschen, Unvollständiges wird abgelehnt'(s) {
+    const push = { id: 'push', name: 'Push', notiz: '', archiviert: false, uebungen: [{ uebungId: 'a' }] }
+    gleich(await s.lesePlaene(), [])
+    await s.speicherePlan(push)
+    await s.speicherePlan({ ...push, name: 'Push neu' })
+    await s.speicherePlan({ ...push, id: 'b' })
+    for (const falsch of [{ id: '' }, { name: ' ' }, { uebungen: undefined }]) gleich(await code(s.speicherePlan({ ...push, ...falsch })), 'ungueltig')
+    gleich((await neu().lesePlaene()).map((p) => [p.id, p.name]), [['b', 'Push'], ['push', 'Push neu']])
+    // Der Stand beim Aufruf zählt, und der letzte gewinnt.
+    const w = { ...push, name: 'eins' }
+    const erster = s.speicherePlan(w)
+    w.name = 'zwei'
+    await Promise.all([erster, s.speicherePlan(w)])
+    gleich((await s.lesePlaene())[1].name, 'zwei')
+    await s.loeschePlaene(['b', 'gibt-es-nicht'])
+    gleich((await s.lesePlaene()).map((p) => p.id), ['push'])
+  },
   async 'Sicherung: ausgeben, alles ersetzen, zurückspielen, alles gleich'(s) {
     await fuelle(s)
     const daten = JSON.parse(text(await s.leseAlles()))
     await s.ersetzeAlles({ uebungen: [], trainings: [], plaene: [], einstellungen: {} })
     gleich((await s.leseAlles()).trainings, [])
     daten.plaene.push({ id: 'p1', name: 'Plan' })
+    daten.einstellungen.workoutFolge = ['p1', 'push']
     await s.ersetzeAlles(daten)
     gleich(await neu().leseAlles(), daten)
   },

@@ -1,7 +1,7 @@
 // Ansicht des laufenden Trainings: immer genau ein Satz groß im Bild.
 // Regelnummern beziehen sich auf Abschnitt 5 im Umsetzungsplan.
-import { neuesTraining } from '../ablauf-regeln.js'
-import { anzahlSaetze, letztesMal, vorschlag } from '../rechnen.js'
+import { leererSatz, neuesTraining, trainingAus, uebungFuersTraining } from '../ablauf-regeln.js'
+import { letztesMal, vorschlag } from '../rechnen.js'
 import { alsUhr, erstellePausenuhr, erstelleTon, erstelleWachhalter } from '../pausenuhr.js'
 import { neueId, speicher, VORGABEN } from '../speicher.js'
 import { GERAETE } from '../uebungen.js'
@@ -135,6 +135,31 @@ export function trainingsansicht({ findeUebung, oeffneWahl, beiWechsel }) {
     beiWechsel()
   }
 
+  // Ein Tipp auf ein Workout. Liefert false, wenn der Tipp noch zu etwas anderem gehörte.
+  let startetGerade = false
+  let nachStartBis = 0
+  async function starteWorkout(workout) {
+    if (startetGerade || performance.now() - beendetUm < SPERRE_MS) return false
+    startetGerade = true
+    try {
+      ton.bereite() // noch im Tipp, nicht erst nach dem Lesen
+      nachStartBis = Infinity
+      const fertige = await speicher.leseFertige()
+      await starte(trainingAus(workout, { neueId, jetzt: Date.now(), fertige, pauseFuer: (id) => werte(id).pauseSek }))
+      behaelter.querySelector('.haupt')?.focus({ preventScroll: true })
+      return true
+    } finally {
+      nachStartBis = performance.now() + SPERRE_MS
+      startetGerade = false
+    }
+  }
+  // Hier lag eben noch das Workout. Ein Doppeltipp darf keinen Satz abhaken und keine Zahl ändern.
+  behaelter.addEventListener('click', (ereignis) => {
+    if (performance.now() >= nachStartBis) return
+    ereignis.preventDefault()
+    ereignis.stopPropagation()
+  }, true)
+
   starten.addEventListener('click', async () => {
     // Eben lag hier noch „Beenden und speichern“. Ein Doppeltipp startet kein neues Training.
     if (performance.now() - beendetUm < SPERRE_MS) return
@@ -164,6 +189,7 @@ export function trainingsansicht({ findeUebung, oeffneWahl, beiWechsel }) {
   return {
     lade,
     starte,
+    starteWorkout,
     laeuft: () => Boolean(ansicht),
     nimmUebungAuf: (id) => ansicht?.nimmUebungAuf(id),
     // Alte Werte und Übungsnamen können sich in den anderen Reitern geändert haben.
@@ -250,7 +276,6 @@ function zeigeTraining({
   const felderVon = (id) => FELDER_JE_ART[uebungZu(id).art]
   const pflichtVon = (id) => PFLICHT_JE_ART[uebungZu(id).art]
   const vorschlagFuer = (feld, i = a, j = b) => vorschlag(training.uebungen[i].saetze, j, feld, letztes(training.uebungen[i].uebungId))
-  const neuerSatz = (art) => ({ id: neueId('satz-'), art, kg: null, wdh: null, sek: null, fertig: false, fertigUm: null })
   const hatGewicht = (id) => felderVon(id).includes('kg')
   const ersterOffener = (stelle) => Math.max(0, training.uebungen[stelle].saetze.findIndex((s) => !s.fertig))
 
@@ -416,9 +441,7 @@ function zeigeTraining({
       status.textContent = 'Diese Übung ist schon dabei.'
       return
     }
-    const arten = letztes(uebungId).aufwaermen.map(() => 'aufwaermen')
-    while (arten.length < anzahlSaetze(fertige, uebungId)) arten.push('normal')
-    training.uebungen.push({ uebungId, pauseSek: werte(uebungId).pauseSek, notiz: '', saetze: arten.map(neuerSatz) })
+    training.uebungen.push(uebungFuersTraining(uebungId, { fertige, neueId, pauseSek: werte(uebungId).pauseSek }))
     sichere()
     gehe(training.uebungen.length - 1, 0)
   }
@@ -442,7 +465,7 @@ function zeigeTraining({
 
   function neuerSatzDazu() {
     const { saetze } = eintrag()
-    saetze.push(neuerSatz('normal'))
+    saetze.push(leererSatz('normal', neueId))
     sichere()
     gehe(a, saetze.length - 1)
   }

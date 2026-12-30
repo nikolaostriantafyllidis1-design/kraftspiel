@@ -1,0 +1,43 @@
+/* Workouts: Liste auf der Startseite und die Seite eines Workouts. Grundlagen aus app.css und training.css. */
+#wo-fehler:empty, #wr-fehler:empty, #wn-fehler:empty, #wl-fehler:empty, #wo-name-klage:empty, #start-fehler:empty { display: none }
+#start-fehler, #wo-fehler, #wr-fehler, #wn-fehler, #wl-fehler { margin: 0 0 12px; color: var(--fehler); font-weight: 600 }
+#wn-fehler { margin: 12px 0 }
+
+#workouts h2 { margin: 8px 0 2px; font-size: 21px; font-weight: 600; line-height: 1.25 }
+#workouts p { margin-bottom: 10px; color: var(--leise) }
+#workout-liste li { display: grid; grid-template-columns: minmax(0, 1fr) auto }
+#workout-liste button { grid-template-columns: 22px minmax(0, 1fr); column-gap: 12px; padding: 12px 0; min-height: 68px; align-content: center }
+/* Das Dreieck heißt „los“. Als Form, denn das Zeichen dafür malen manche Handys bunt. */
+#workout-liste button::before { content: "" / ""; grid-row: span 2; align-self: center; width: 16px; height: 20px; margin-left: 2px; background: var(--text); clip-path: polygon(0 0, 100% 50%, 0 100%) }
+#workout-liste button.leer::before { visibility: hidden }
+#workout-liste button::after, #workout-liste a::after { content: none }
+#workout-liste b, #workout-liste span { grid-column: 2 }
+#workout-liste b { overflow-wrap: anywhere; line-height: 1.25 }
+#workout-liste span { font-size: 15px; line-height: 1.3 }
+#workout-liste a { display: grid; grid-template-columns: none; place-content: center; padding: 0 0 0 16px; color: var(--leise); font-size: 16px; text-decoration: underline; text-underline-offset: 4px }
+.wo-links { display: flex; justify-content: space-between }
+.wo-links a { display: inline-flex; align-items: center; min-width: 48px; min-height: 48px; font-weight: 600; text-decoration: underline; text-underline-offset: 4px }
+
+/* Neben der Liste ist dies der zweite Weg, deshalb nur mit Rand. */
+#kein-training .haupt { flex: none; min-height: 64px; margin-top: 12px; border: 2px solid var(--text); background: none; color: var(--text); font-size: 19px }
+
+#titel-workout, #titel-wl { overflow-wrap: anywhere }
+#wo-inhalt, #wr-inhalt { flex: 1; display: flex; flex-direction: column; min-width: 0 }
+#wo-uebungen:empty { display: none }
+.ordnung a { display: block; min-height: 48px; align-content: center; padding-right: 8px }
+.ordnung a span::after { content: "i" / ""; display: inline-grid; place-content: center; width: 18px; height: 18px; margin-left: 8px; border: 1.5px solid currentColor; border-radius: 50%; font-size: 12px; line-height: 1; vertical-align: 2px; color: var(--leise) }
+#wr-liste li { grid-template-columns: minmax(0, 1fr) 48px 48px }
+#wr-geloeschte { margin-top: 20px; color: var(--leise) }
+#wr-geloeschte .neben { width: 100%; color: var(--text) }
+#wo-inhalt summary { min-height: 48px; display: flex; align-items: center; color: var(--leise); text-decoration: underline; text-underline-offset: 4px; cursor: pointer }
+#wo-inhalt details label { display: block }
+#wo-name-klage { margin-top: 6px; color: var(--fehler); font-size: 16px; font-weight: 600 }
+
+/* Beim Eintippen des Namens darf nichts das Feld verdecken. */
+#wo-inhalt:has(#wo-name:focus) .wo-unten { position: static }
+
+/* Bleibt über den Reitern stehen, die Liste scrollt dahinter weg. */
+.wo-unten { position: sticky; bottom: calc(68px + env(safe-area-inset-bottom)); z-index: 1; margin-top: auto; background: var(--grund); box-shadow: 0 8px 0 10px var(--grund) }
+.wo-unten .rueckgaengig { position: static; margin: 0 0 8px }
+.wo-unten .haupt { width: 100%; min-height: 64px }
+html:has(#workout:not([hidden])) { scroll-padding-bottom: 220px }

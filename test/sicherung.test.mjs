@@ -26,8 +26,14 @@ const beispiel = () => ({
       { uebungId: 'eigen-1', pauseSek: 90, notiz: '', saetze: [satz('f', { kg: null, wdh: null, fertig: false, fertigUm: null })] },
     ] }),
   ],
-  plaene: [],
-  einstellungen: { standardpauseSek: 90, ton: true, letzteSicherung: null, laufendePause: { endeUm: JETZT + 30_000, satzId: 'f' }, jeUebung: { 'eigen-1': { pauseSek: 120, schrittKg: 1.25 } } },
+  plaene: [
+    { id: 'push', name: 'Push <b>', notiz: '', archiviert: false, uebungen: [
+      { uebungId: 'eigen-1', pauseSek: null, notiz: '', wdhVon: null, wdhBis: null },
+      { uebungId: 'bankdruecken-langhantel', pauseSek: 120, notiz: 'eng', wdhVon: 8, wdhBis: 12 }] },
+    { id: 'pull', name: 'Pull', notiz: '', archiviert: true, uebungen: [] },
+    { id: 'eigen-w', name: 'Dienstag', notiz: '', archiviert: false, uebungen: [] },
+  ],
+  einstellungen: { standardpauseSek: 90, ton: true, letzteSicherung: null, laufendePause: { endeUm: JETZT + 30_000, satzId: 'f' }, jeUebung: { 'eigen-1': { pauseSek: 120, schrittKg: 1.25 } }, workoutFolge: ['eigen-w', 'push'] },
 })
 const alsText = (daten) => erstelleSicherung(daten, JETZT).text
 const geaendert = (aendern) => { const datei = JSON.parse(alsText(beispiel())); aendern(datei, datei.daten); return JSON.stringify(datei) }
@@ -94,7 +100,8 @@ test('fehlende oder falsche Bereiche', () => {
   for (const b of ['uebungen', 'trainings', 'plaene']) for (const v of [undefined, null, {}, 'x']) abgelehnt(geaendert((_, d) => { d[b] = v }), new RegExp(b))
   abgelehnt(geaendert((_, d) => { delete d.einstellungen }), /Einstellungen fehlen/)
   abgelehnt(geaendert((_, d) => { d.trainings[0] = null }), /1\. Training/)
-  abgelehnt(geaendert((_, d) => { d.plaene = [{ id: 'p' }] }), /Pläne/)
+  abgelehnt(geaendert((datei, d) => { datei.version = 1; d.plaene = [{ id: 'p' }] }), /Pläne/)
+  abgelehnt(geaendert((_, d) => { d.plaene = [{ id: 'p' }] }), /1\. Workout fehlt/)
 })
 
 test('Werte außerhalb von Regel 8', () => {
@@ -111,14 +118,14 @@ test('Werte außerhalb von Regel 8', () => {
 })
 
 test('jedes Feld lehnt falsche Typen und Fehlen ab', () => {
-  const orte = { uebung: (d) => d.uebungen[0], training: (d) => d.trainings[0], uebungImTraining: (d) => d.trainings[0].uebungen[0], satz: (d) => d.trainings[0].uebungen[0].saetze[0], pause: (d) => d.einstellungen.laufendePause }
+  const orte = { uebung: (d) => d.uebungen[0], training: (d) => d.trainings[0], uebungImTraining: (d) => d.trainings[0].uebungen[0], satz: (d) => d.trainings[0].uebungen[0].saetze[0], workout: (d) => d.plaene[0], uebungImWorkout: (d) => d.plaene[0].uebungen[0], pause: (d) => d.einstellungen.laufendePause }
   let gezaehlt = 0
   for (const hole of Object.values(orte)) for (const feld of Object.keys(hole(beispiel()))) {
     abgelehnt(geaendert((_, d) => { hole(d)[feld] = { a: 1 } }), /beschädigt/)
     abgelehnt(geaendert((_, d) => { delete hole(d)[feld] }), /fehlt/)
     gezaehlt++
   }
-  assert.equal(gezaehlt, 7 + 8 + 4 + 7 + 2)
+  assert.equal(gezaehlt, 7 + 8 + 4 + 7 + 5 + 5 + 2)
   for (const feld of Object.keys(beispiel().einstellungen)) abgelehnt(geaendert((_, d) => { d.einstellungen[feld] = 'x' }), /Einstellungen/)
 })
 
@@ -126,6 +133,8 @@ test('doppelte ids', () => {
   abgelehnt(geaendert((_, d) => { d.trainings[1].id = 't1' }), /Training kommt doppelt/)
   abgelehnt(geaendert((_, d) => { d.uebungen[1].id = 'eigen-1' }), /eigene Übung kommt doppelt/)
   abgelehnt(geaendert((_, d) => { d.trainings[1].uebungen[1].uebungId = 'eigen-1' }), /Übung doppelt/)
+  abgelehnt(geaendert((_, d) => { d.plaene[1].id = 'push' }), /Workout kommt doppelt/)
+  abgelehnt(geaendert((_, d) => { d.plaene[0].uebungen[1].uebungId = 'eigen-1' }), /1\. Workout kommt eine Übung doppelt/)
   abgelehnt(geaendert((_, d) => { d.trainings[1].uebungen[1].saetze[0].id = 'a' }), /Satz doppelt/)
 })
 
@@ -189,7 +198,7 @@ test('Ausgeben warnt, wenn sich die Datei nicht vollständig einspielen ließe',
 
 test('Zusammenfassung', () => {
   const z = fasseZusammen(pruefeSicherung(alsText(beispiel())))
-  assert.deepEqual(z, { erstelltUm: JETZT, weggelassen: 0, trainings: 2, von: JETZT - 3 * TAG - 3600_000, bis: JETZT - 3 * TAG - 3600_000, laufendes: true, saetze: 7, eigeneUebungen: 2 })
+  assert.deepEqual(z, { erstelltUm: JETZT, weggelassen: 0, trainings: 2, von: JETZT - 3 * TAG - 3600_000, bis: JETZT - 3 * TAG - 3600_000, laufendes: true, saetze: 7, eigeneUebungen: 2, workouts: 2 }) // das gelöschte zählt nicht
   const leer = fasseZusammen(pruefeSicherung(alsText({ uebungen: [], trainings: [], plaene: [], einstellungen: {} })))
   assert.deepEqual([leer.trainings, leer.von, leer.bis, leer.laufendes], [0, null, null, false])
 })
@@ -214,7 +223,7 @@ const geprueft = (daten) => pruefeSicherung(alsText(daten))
 test('Zusammenführen mit leerem Gerät ergibt genau die Datei', () => {
   const e = fuehreZusammen(leer(), geprueft(beispiel()))
   assert.deepStrictEqual(e.daten, { ...beispiel(), einstellungen: { ...beispiel().einstellungen, letzteSicherung: JETZT } })
-  assert.deepEqual([e.neu, e.anders], [{ trainings: 3, uebungen: 2 }, 0])
+  assert.deepEqual([e.neu, e.anders], [{ trainings: 3, uebungen: 2, workouts: 2 }, 0])
 })
 
 test('Zusammenführen: kein Training geht verloren, das Gerät behält seine Fassung', () => {
@@ -228,11 +237,41 @@ test('Zusammenführen: kein Training geht verloren, das Gerät behält seine Fas
   assert.deepEqual(e.daten.trainings.map((t) => [t.id, t.name]), [['t1', 'verbessert'], ['neu', 'Abend'], ['t2', '']])
   assert.deepEqual(e.daten.uebungen.map((u) => u.name)[0], 'umbenannt')
   assert.equal(e.daten.uebungen.length, 2)
-  assert.deepEqual([e.neu, e.anders], [{ trainings: 1, uebungen: 1 }, 1])
+  assert.deepEqual([e.neu, e.anders], [{ trainings: 1, uebungen: 1, workouts: 2 }, 1])
   assert.equal(e.daten.einstellungen.ton, false)
   assert.equal(e.daten.einstellungen.standardpauseSek, 90)
   assert.deepEqual(e.daten.einstellungen.jeUebung, { 'eigen-1': { pauseSek: 60 }, 'eigen-2': { schrittKg: 5 } })
   assert.equal(e.daten.einstellungen.letzteSicherung, 5) // „neu“ steht in keiner Datei, also weiter erinnern
+})
+
+test('Zusammenführen: Workouts vom Gerät gelten, fehlende kommen dazu, die Reihenfolge bleibt', () => {
+  const [push, pull, eigen] = beispiel().plaene
+  const hier = { id: 'hier', name: 'Nur hier', notiz: '', archiviert: false, uebungen: [] }
+  const geraet = { ...leer(), plaene: [{ ...push, name: 'Verbessert' }, hier], einstellungen: { workoutFolge: ['hier', 'push'] } }
+  const vorher = structuredClone(geraet)
+  const e = fuehreZusammen(geraet, geprueft(beispiel()))
+  assert.deepEqual(geraet, vorher)
+  assert.deepEqual(e.daten.plaene, [{ ...push, name: 'Verbessert' }, hier, pull, eigen])
+  assert.deepEqual(e.daten.einstellungen.workoutFolge, ['hier', 'push', 'eigen-w'])
+  assert.deepEqual([e.neu.workouts, e.andereWorkouts, e.anders], [1, 1, 0])
+})
+
+// Diese Datei ist eingefroren: So sieht eine Sicherung aus Fassung 1 aus. Nie anpassen.
+test('Eine Datei aus Fassung 1 lässt sich weiter einspielen und nimmt keinem Gerät die Workouts', () => {
+  const alt = '{"kennung":"fitness-app-sicherung","version":1,"erstelltAm":"2026-12-30T12:00:00.000Z","daten":{"uebungen":[{"id":"eigen-1","name":"Turm","muskel":"ruecken","weitereMuskeln":[],"geraet":"kabelzug","art":"gewicht","archiviert":false}],"trainings":[{"id":"t1","name":"Push","planId":null,"start":1000,"ende":2000,"status":"fertig","notiz":"","uebungen":[{"uebungId":"eigen-1","pauseSek":90,"notiz":"","saetze":[{"id":"s1","art":"normal","kg":82.5,"wdh":8,"sek":null,"fertig":true,"fertigUm":1500}]}]}],"plaene":[],"einstellungen":{"jeUebung":{"eigen-1":{"pauseSek":180}},"letzteSicherung":null}}}'
+  const e = pruefeSicherung(alt)
+  assert.equal(e.ok, true, e.grund)
+  assert.equal(e.weggelassen, 0)
+  assert.deepStrictEqual(e.daten, JSON.parse(alt).daten)
+  const geraet = { ...leer(), plaene: beispiel().plaene, einstellungen: { workoutFolge: ['push'] } }
+  const { daten, neu } = fuehreZusammen(geraet, e)
+  assert.deepEqual([daten.plaene, daten.einstellungen.workoutFolge], [beispiel().plaene, ['push']])
+  assert.deepEqual(neu, { trainings: 1, uebungen: 1, workouts: 0 })
+})
+
+test('Reihenfolge der Workouts: Ungültiges abgelehnt, Doppeltes fällt weg', () => {
+  for (const falsch of ['push', {}, [5], ['a b'], ['__proto__'], Array(1001).fill('a')]) abgelehnt(geaendert((_, d) => { d.einstellungen.workoutFolge = falsch }), /Reihenfolge der Workouts/)
+  assert.deepEqual(pruefeSicherung(geaendert((_, d) => { d.einstellungen.workoutFolge = ['a', 'b', 'a'] })).daten.einstellungen.workoutFolge, ['a', 'b'])
 })
 
 test('Zusammenführen: zweimal dieselbe Datei ändert nichts mehr', () => {
@@ -240,7 +279,7 @@ test('Zusammenführen: zweimal dieselbe Datei ändert nichts mehr', () => {
   const einmal = fuehreZusammen(leer(), geprueft(datei)).daten
   const nochmal = fuehreZusammen(einmal, geprueft(datei))
   assert.deepStrictEqual(nochmal.daten, einmal)
-  assert.deepEqual([nochmal.neu, nochmal.anders], [{ trainings: 0, uebungen: 0 }, 0])
+  assert.deepEqual([nochmal.neu, nochmal.anders], [{ trainings: 0, uebungen: 0, workouts: 0 }, 0])
 })
 
 test('Pause und Schritt je Übung: hin und zurück, Ungültiges abgelehnt', () => {

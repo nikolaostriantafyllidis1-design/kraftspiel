@@ -5,10 +5,11 @@
 // ---------- Teil 1: rein ----------
 
 export const KENNUNG = 'fitness-app-sicherung' // bleibt, auch wenn die App anders heißt
-export const VERSION = 1
+// Fassung 2 kennt Workouts. In Fassung 1 gab es noch keine, sonst ist alles gleich.
+export const VERSION = 2
 export const GRENZEN = {
   bytes: 20 * 1024 * 1024,
-  id: 100, name: 200, wort: 60, notiz: 5000, weitereMuskeln: 30,
+  id: 100, name: 200, wort: 60, notiz: 5000, weitereMuskeln: 30, workoutFolge: 1000,
   kg: 999.99, wdh: 999, sek: 3600, pauseSek: 3600,
 }
 const TAG = 24 * 60 * 60 * 1000
@@ -57,10 +58,20 @@ const FELDER = {
     sek: [oderNull(ganz(1, GRENZEN.sek)), 'eine Zahl der Sekunden'],
     fertig: [wahrheit, 'ein Haken'], fertigUm: [oderNull(zeit), 'der Zeitpunkt eines Hakens'],
   },
+  workout: {
+    id: [id, 'die Kennung'], name: [textMitInhalt(GRENZEN.name), 'der Name'], notiz: [text(GRENZEN.notiz), 'die Notiz'],
+    archiviert: [wahrheit, 'die Angabe „archiviert“'], uebungen: [Array.isArray, 'die Liste der Übungen'],
+  },
+  workoutUebung: {
+    uebungId: [id, 'die Kennung einer Übung'], pauseSek: [oderNull(ganz(0, GRENZEN.pauseSek)), 'eine Pause'],
+    notiz: [text(GRENZEN.notiz), 'die Notiz einer Übung'],
+    wdhVon: [oderNull(ganz(1, GRENZEN.wdh)), 'eine Zahl der Wiederholungen'], wdhBis: [oderNull(ganz(1, GRENZEN.wdh)), 'eine Zahl der Wiederholungen'],
+  },
   einstellungen: {
     standardpauseSek: [ganz(0, GRENZEN.pauseSek), 'die Standardpause'], ton: [wahrheit, 'die Angabe zum Ton'],
     letzteSicherung: [oderNull(zeit), 'der Zeitpunkt der letzten Sicherung'],
     laufendePause: [oderNull(istObjekt), 'die laufende Pause'], jeUebung: [istObjekt, 'die Angabe je Übung'],
+    workoutFolge: [(w) => Array.isArray(w) && w.length <= GRENZEN.workoutFolge && w.every(id), 'die Reihenfolge der Workouts'],
   },
   jeUebung: { pauseSek: [ganz(0, GRENZEN.pauseSek), 'eine Pause'], schrittKg: [(w) => kg(w) && w > 0, 'ein Gewichtsschritt'] },
   laufendePause: { endeUm: [zeit, 'das Ende der laufenden Pause'], satzId: [oderNull(id), 'der Satz der laufenden Pause'] },
@@ -104,13 +115,21 @@ function uebernimmTraining(quelle, nr, merker) {
   return training
 }
 
-function uebernimmDaten(quelle, merker) {
+function uebernimmWorkout(quelle, nr, merker) {
+  const wo = `im ${nr}. Workout`
+  const workout = uebernimm(quelle, 'workout', wo, merker)
+  workout.uebungen = workout.uebungen.map((u) => uebernimm(u, 'workoutUebung', wo, merker))
+  einmalig(workout.uebungen, 'uebungId', `${wo} kommt eine Übung doppelt vor`)
+  return workout
+}
+
+function uebernimmDaten(quelle, version, merker) {
   if (!istObjekt(quelle)) kaputt('Die Daten fehlen')
   for (const ablage of ['uebungen', 'trainings', 'plaene']) {
     if (!Array.isArray(quelle[ablage])) kaputt(`Der Bereich „${ablage}“ fehlt oder ist keine Liste`)
   }
-  // Der Aufbau der Pläne steht erst mit Stufe 2 fest. Dann steigt VERSION, und hier kommt ihre Prüfung hin.
-  if (quelle.plaene.length > 0) ablehnen('Die Datei enthält Pläne, die diese App noch nicht lesen kann.')
+  // Fassung 1 hat Pläne nie geschrieben. Stehen dort welche, ist die Datei nicht von dieser App.
+  if (version === 1 && quelle.plaene.length > 0) ablehnen('Die Datei enthält Pläne, die diese App nicht lesen kann.')
 
   const uebungen = quelle.uebungen.map((u, i) => {
     const uebung = uebernimm(u, 'uebung', `in der ${i + 1}. eigenen Übung`, merker)
@@ -121,6 +140,8 @@ function uebernimmDaten(quelle, merker) {
   const trainings = quelle.trainings.map((t, i) => uebernimmTraining(t, i + 1, merker))
   einmalig(trainings, 'id', 'Ein Training kommt doppelt vor')
   if (trainings.filter((t) => t.status === 'laeuft').length > 1) kaputt('Es enthält mehr als ein laufendes Training')
+  const plaene = quelle.plaene.map((p, i) => uebernimmWorkout(p, i + 1, merker))
+  einmalig(plaene, 'id', 'Ein Workout kommt doppelt vor')
 
   if (!Object.hasOwn(quelle, 'einstellungen')) kaputt('Die Einstellungen fehlen')
   const einstellungen = uebernimm(quelle.einstellungen, 'einstellungen', 'in den Einstellungen', merker, true)
@@ -133,8 +154,9 @@ function uebernimmDaten(quelle, merker) {
       return [uebungId, uebernimm(werte, 'jeUebung', 'in den Einstellungen', merker, true)]
     }))
   }
+  if (einstellungen.workoutFolge) einstellungen.workoutFolge = [...new Set(einstellungen.workoutFolge)]
   merker.weggelassen += Object.keys(quelle).filter((f) => !['uebungen', 'trainings', 'plaene', 'einstellungen'].includes(f)).length
-  return { uebungen, trainings, plaene: [], einstellungen }
+  return { uebungen, trainings, plaene, einstellungen }
 }
 
 function pruefeInhalt(dateiText) {
@@ -145,11 +167,10 @@ function pruefeInhalt(dateiText) {
   if (!istObjekt(datei) || !Object.hasOwn(datei, 'kennung') || datei.kennung !== KENNUNG) ablehnen('Die Datei ist keine Sicherung dieser App.')
   if (!Object.hasOwn(datei, 'version') || !Number.isInteger(datei.version) || datei.version < 1) kaputt('Die Versionsnummer fehlt oder ist ungültig')
   if (datei.version > VERSION) ablehnen('Die Datei stammt aus einer neueren Fassung der App, bitte zuerst die App aktualisieren.')
-  // Ab VERSION 2 werden ältere Dateien hier Schritt für Schritt umgewandelt.
   const erstelltUm = Object.hasOwn(datei, 'erstelltAm') && typeof datei.erstelltAm === 'string' ? Date.parse(datei.erstelltAm) : NaN
   if (!zeit(erstelltUm) || new Date(erstelltUm).toISOString() !== datei.erstelltAm) kaputt('Das Datum fehlt oder ist ungültig')
   const merker = { weggelassen: Object.keys(datei).filter((f) => !['kennung', 'version', 'erstelltAm', 'daten'].includes(f)).length }
-  const daten = uebernimmDaten(Object.hasOwn(datei, 'daten') ? datei.daten : null, merker)
+  const daten = uebernimmDaten(Object.hasOwn(datei, 'daten') ? datei.daten : null, datei.version, merker)
   return { ok: true, daten, erstelltUm, weggelassen: merker.weggelassen }
 }
 
@@ -192,6 +213,7 @@ export function fasseZusammen({ daten, erstelltUm, weggelassen }) {
     laufendes: fertige.length < daten.trainings.length,
     saetze: fertige.reduce((summe, t) => summe + t.uebungen.reduce((s, u) => s + u.saetze.filter((satz) => satz.fertig).length, 0), 0),
     eigeneUebungen: daten.uebungen.length,
+    workouts: daten.plaene.filter((p) => !p.archiviert).length,
   }
 }
 
@@ -219,7 +241,7 @@ const sortiert = (w) => (Array.isArray(w) ? w.map(sortiert)
  * Führt eine geprüfte Sicherung mit dem zusammen, was auf dem Gerät steht (Entscheidung 9B). Ändert nichts,
  * sondern liefert den neuen ganzen Stand für `ersetzeAlles`. Was es auf dem Gerät schon gibt, bleibt, wie es dort ist:
  * Es kann nach der Sicherung verbessert worden sein. Aus der Datei kommt nur dazu, was fehlt.
- * → { daten, neu: { trainings, uebungen }, anders } mit der Zahl der Trainings, die hier anders stehen als in der Datei
+ * → { daten, neu: { trainings, uebungen, workouts }, anders, andereWorkouts }, die letzten beiden zählen, was hier anders steht als in der Datei
  */
 export function fuehreZusammen(geraet, { daten: datei, erstelltUm }) {
   const dazu = (ablage) => {
@@ -228,10 +250,19 @@ export function fuehreZusammen(geraet, { daten: datei, erstelltUm }) {
   }
   const trainings = dazu('trainings')
   const uebungen = dazu('uebungen')
+  const plaene = dazu('plaene')
   const inDatei = new Map(datei.trainings.map((t) => [t.id, t]))
+  const andere = (ablage) => {
+    const dort = new Map(datei[ablage].map((e) => [e.id, e]))
+    return geraet[ablage].filter((e) => dort.has(e.id) && !gleich(e, dort.get(e.id))).length
+  }
   const einstellungen = { ...datei.einstellungen, ...geraet.einstellungen }
   if (datei.einstellungen.jeUebung || geraet.einstellungen.jeUebung) {
     einstellungen.jeUebung = { ...datei.einstellungen.jeUebung, ...geraet.einstellungen.jeUebung }
+  }
+  // Workouts aus der Datei, die hier noch keinen Platz haben, kommen dahinter.
+  if (datei.einstellungen.workoutFolge || geraet.einstellungen.workoutFolge) {
+    einstellungen.workoutFolge = [...new Set([...geraet.einstellungen.workoutFolge ?? [], ...datei.einstellungen.workoutFolge ?? []])]
   }
   // Eine Pause gehört zu dem laufenden Training, das aus der Datei kommt.
   if (trainings.some((t) => t.status === 'laeuft')) einstellungen.laufendePause = datei.einstellungen.laufendePause ?? null
@@ -242,10 +273,10 @@ export function fuehreZusammen(geraet, { daten: datei, erstelltUm }) {
   return {
     daten: {
       uebungen: [...geraet.uebungen, ...uebungen], trainings: [...geraet.trainings, ...trainings],
-      plaene: [...geraet.plaene, ...dazu('plaene')], einstellungen,
+      plaene: [...geraet.plaene, ...plaene], einstellungen,
     },
-    neu: { trainings: trainings.length, uebungen: uebungen.length },
-    anders: geraet.trainings.filter((t) => inDatei.has(t.id) && !gleich(t, inDatei.get(t.id))).length,
+    neu: { trainings: trainings.length, uebungen: uebungen.length, workouts: plaene.filter((p) => !p.archiviert).length },
+    anders: andere('trainings'), andereWorkouts: andere('plaene'),
   }
 }
 

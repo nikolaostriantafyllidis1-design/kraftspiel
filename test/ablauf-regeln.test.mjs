@@ -304,6 +304,25 @@ describe('Verlauf', () => {
     assert.ok(saetze.every((s) => !s.fertig && s.kg === null && s.wdh === null && s.sek === null && s.fertigUm === null));
     assert.equal(new Set([neu.id, alt.id, ...saetze.map((s) => s.id), 'w', 'b1', 'k1']).size, 8);
   });
+  test('aus einem Workout: Sätze wie beim letzten Mal, sonst drei, nie Werte', () => {
+    const alt = gut(a.beende(laufend([uebung(BANK, [fertig('w', T0, { art: 'aufwaermen' }), fertig('b1')])]), T0 + STD)).training;
+    const workout = starr({ id: 'push', name: 'Push', notiz: '', archiviert: false, uebungen: [{ uebungId: KNIE }, { uebungId: BANK }] });
+    const neu = a.trainingAus(workout, { neueId, jetzt: T0 + 48 * STD, fertige: [alt], pauseFuer: (id) => (id === BANK ? 180 : 90) });
+    assert.deepEqual([neu.name, neu.planId, neu.status, neu.start, neu.ende], ['Push', 'push', 'laeuft', T0 + 48 * STD, null]);
+    assert.deepEqual(neu.uebungen.map((u) => [u.uebungId, u.pauseSek, u.saetze.map((s) => s.art).join()]), [[KNIE, 90, 'normal,normal,normal'], [BANK, 180, 'aufwaermen,normal']]);
+    const saetze = neu.uebungen.flatMap((u) => u.saetze);
+    assert.ok(saetze.every((s) => !s.fertig && s.kg === null && s.wdh === null && s.sek === null && s.fertigUm === null));
+    assert.equal(new Set([neu.id, ...saetze.map((s) => s.id)]).size, 6);
+  });
+  test('Workout: Übung löschen, umordnen und zurückholen geht auch ohne Sätze', () => {
+    const w = starr({ id: 'w', uebungen: ['a', 'b', 'c'].map((uebungId) => ({ uebungId, wdhVon: 8 })) });
+    const weg = gut(a.loescheUebung(w, 'b'));
+    assert.deepEqual(uebungIds(weg.training), ['a', 'c']);
+    const gedreht = gut(a.verschiebeUebung(weg.training, 'c', 0)).training;
+    const da = gut(a.holeZurueck(gedreht, weg.rueckgaengig)).training;
+    assert.deepEqual(da.uebungen, [{ uebungId: 'c', wdhVon: 8 }, { uebungId: 'a', wdhVon: 8 }, { uebungId: 'b', wdhVon: 8 }]);
+    assert.equal(a.holeZurueck(da, weg.rueckgaengig).ok, false);
+  });
   test('unvollständige Sätze und Übungen ohne Satz bleiben draußen', () => {
     const t = laufend([uebung(BANK, [fertig('b1'), offen('b2')]), uebung(KNIE, [offen('k1')])]);
     assert.deepEqual(uebungIds(a.nurFertiges(t)), [BANK]);

@@ -19,6 +19,7 @@
 <link rel="stylesheet" href="css/verlauf.css">
 <link rel="stylesheet" href="css/sicherung.css">
 <link rel="stylesheet" href="css/uebung.css">
+<link rel="stylesheet" href="css/workouts.css">
 <script type="module" src="js/app.js"></script>
 </head>
 <body>
@@ -31,10 +32,15 @@
     <h1 id="titel-training">Training</h1>
     <div class="ruhe" id="kein-training" hidden>
       <p id="start-hinweis" role="status"></p>
-      <p>Starte dein Training, dann wählst du die erste Übung.</p>
       <p id="start-fehler" role="alert"></p>
       <p id="erinnerung" hidden><span id="erinnerung-text"></span> <a href="#sicherung">Jetzt sichern</a></p>
-      <button class="haupt" id="training-starten" type="button">Training starten</button>
+      <div id="workouts" hidden>
+        <h2 id="titel-workouts">Workouts</h2>
+        <p>Ein Tipp startet dein Training.</p>
+        <ul class="liste" id="workout-liste" aria-labelledby="titel-workouts"></ul>
+        <div class="wo-links"><a href="#workout-neu">Neues Workout</a><a id="wo-ordnen" href="#workouts-ordnen">Ordnen</a></div>
+      </div>
+      <button class="haupt" id="training-starten" type="button">Ohne Workout starten</button>
     </div>
     <div class="ruhe" id="vergessen" hidden>
       <h2>Trainierst du noch?</h2>
@@ -44,6 +50,56 @@
       <a class="haupt" id="vergessen-beenden" href="#beenden">Training beenden</a>
     </div>
     <div id="laufendes"></div>
+  </section>
+  <section id="workout" data-reiter="training" aria-labelledby="titel-workout" hidden>
+    <a class="zurueck" href="#training">‹ Training</a>
+    <h1 id="titel-workout">Workout</h1>
+    <p id="wo-angabe"></p>
+    <p id="wo-fehler" role="alert"></p>
+    <div id="wo-inhalt">
+      <ul class="ordnung" id="wo-uebungen" aria-label="Übungen"></ul>
+      <button class="neben" id="wo-uebung-dazu" type="button">Übung hinzufügen</button>
+      <details class="felder">
+        <summary>Name ändern</summary>
+        <label for="wo-name">Name</label>
+        <input id="wo-name" type="text" maxlength="60" autocomplete="off" enterkeyhint="done">
+        <p id="wo-name-klage" role="alert"></p>
+      </details>
+      <button class="leise" id="wo-loeschen" type="button">Workout löschen</button>
+      <div class="wo-unten">
+        <div id="wo-hinweis" class="rueckgaengig" role="status"></div>
+        <button class="haupt" id="wo-los" type="button">Training starten</button>
+      </div>
+    </div>
+  </section>
+  <section id="workout-neu" data-reiter="training" aria-labelledby="titel-wn" hidden>
+    <a class="zurueck" href="#training">‹ Training</a>
+    <h1 id="titel-wn">Neues Workout</h1>
+    <form class="felder" id="wn-form" novalidate>
+      <label for="wn-name">Name</label>
+      <input id="wn-name" name="name" type="text" maxlength="60" autocomplete="off" enterkeyhint="done">
+      <p id="wn-fehler" role="alert"></p>
+      <button class="haupt" type="submit">Anlegen</button>
+    </form>
+  </section>
+  <section id="workouts-ordnen" data-reiter="training" aria-labelledby="titel-wr" hidden>
+    <a class="zurueck" href="#training">‹ Training</a>
+    <h1 id="titel-wr" tabindex="-1">Workouts ordnen</h1>
+    <p id="wr-fehler" role="alert"></p>
+    <div id="wr-inhalt">
+      <ul class="ordnung" id="wr-liste"></ul>
+      <div id="wr-geloeschte" hidden>
+        <p id="wr-geloeschte-text"></p>
+        <button class="neben" id="wr-zurueckholen" type="button">Mitgelieferte zurückholen</button>
+      </div>
+    </div>
+  </section>
+  <section id="workout-loeschen" data-reiter="training" aria-labelledby="titel-wl" hidden>
+    <h1 id="titel-wl">Workout löschen?</h1>
+    <p id="wl-text"></p>
+    <p id="wl-fehler" role="alert"></p>
+    <button class="neben" id="wl-ja" type="button">Ja, löschen</button>
+    <a class="haupt" id="wl-nein" href="#training">Behalten</a>
   </section>
   <section id="ordnen" data-reiter="training" aria-labelledby="titel-ordnen" hidden>
     <a class="zurueck" href="#training">‹ Training</a>

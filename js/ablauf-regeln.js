@@ -2,7 +2,7 @@
 // Reine Funktionen: kein Bildschirm, keine Datenbank, keine eigene Uhr. Zeiten sind Millisekunden.
 // Eingaben bleiben unverändert. Was scheitern kann, liefert { ok: false, grund }.
 // Regelnummern beziehen sich auf Abschnitt 5 im Umsetzungsplan.
-import { istVergessen, letzterHaken } from './rechnen.js'
+import { anzahlSaetze, istVergessen, letztesMal, letzterHaken } from './rechnen.js'
 
 const STANDARD_NAME = 'Training'
 const FELDER = ['kg', 'wdh', 'sek']
@@ -18,6 +18,24 @@ export function neuesTraining({ id, jetzt, name }) {
   return {
     id, name: nameOderStandard(name), planId: null,
     start: jetzt, ende: null, status: 'laeuft', notiz: '', uebungen: [],
+  }
+}
+
+export const leererSatz = (art, neueId) => ({ id: neueId('satz-'), art, kg: null, wdh: null, sek: null, fertig: false, fertigUm: null })
+
+// Regel 3: so viele Sätze wie beim letzten Mal, sonst drei. Aufwärmsätze stehen vorn.
+export function uebungFuersTraining(uebungId, { fertige, neueId, pauseSek }) {
+  const arten = letztesMal(fertige, uebungId).aufwaermen.map(() => 'aufwaermen')
+  while (arten.length < anzahlSaetze(fertige, uebungId)) arten.push('normal')
+  return { uebungId, pauseSek, notiz: '', saetze: arten.map((art) => leererSatz(art, neueId)) }
+}
+
+// Aus einem Workout. Werte stehen keine darin: Die grauen Vorschläge kommen vom letzten Mal.
+export function trainingAus(workout, { neueId, jetzt, fertige, pauseFuer }) {
+  return {
+    ...neuesTraining({ id: neueId(), jetzt, name: workout.name }),
+    planId: workout.id,
+    uebungen: workout.uebungen.map(({ uebungId }) => uebungFuersTraining(uebungId, { fertige, neueId, pauseSek: pauseFuer(uebungId) })),
   }
 }
 
@@ -74,11 +92,11 @@ export function loescheSatz(training, uebungId, satzId, vorige = null) {
   }
 }
 
+// Diese beiden und `verschiebeUebung` gelten auch für Workouts. Deren Übungen haben keine Sätze.
 export function loescheUebung(training, uebungId, vorige = null) {
   const stelle = training.uebungen.findIndex((u) => u.uebungId === uebungId)
   if (stelle < 0) return nein('fehlt')
-  const alt = training.uebungen[stelle]
-  const uebung = { ...alt, saetze: alt.saetze.map((s) => ({ ...s })) }
+  const uebung = structuredClone(training.uebungen[stelle])
   const reihe = merkeReihe(training.uebungen.map((u) => u.uebungId), training.id, UEBUNGEN, vorige)
   return {
     ok: true,
@@ -105,18 +123,19 @@ function holeSatz(training, { uebungId, satz, reihe }) {
 // alte Sätze zuerst, dahinter die neu eingetragenen. Leere neue Sätze entfallen.
 function holeUebung(training, { uebungId, uebung, reihe }) {
   const neu = training.uebungen.find((u) => u.uebungId === uebungId)
-  const alteIds = uebung.saetze.map((s) => s.id)
+  const alteIds = (uebung.saetze ?? []).map((s) => s.id)
   if (neu && (!alteIds.length || neu.saetze.some((s) => alteIds.includes(s.id)))) return nein('schon-da')
   const dazu = neu ? neu.saetze.filter((s) => s.fertig || hatWerte(s)) : []
   const andere = training.uebungen.filter((u) => u !== neu)
   const stelle = alteStelle(andere.map((u) => u.uebungId), reihe, uebungId)
-  const zurueck = { ...uebung, saetze: [...uebung.saetze, ...dazu].map((s) => ({ ...s })) }
+  const zurueck = structuredClone(uebung)
+  if (uebung.saetze) zurueck.saetze.push(...dazu.map((s) => ({ ...s })))
   return { ok: true, training: { ...training, uebungen: mit(andere, stelle, zurueck) } }
 }
 
 // --- Umordnen --------------------------------------------------------------
 // „nach“ ist die Stelle danach, 0 ist oben. Über den Rand hinaus bleibt es am Rand.
-function verschiebe(liste, von, nach) {
+export function verschiebe(liste, von, nach) {
   if (!Number.isInteger(nach)) throw new RangeError(`Unbekannte Stelle: ${nach}`)
   const ziel = Math.min(Math.max(nach, 0), liste.length - 1)
   return mit(ohne(liste, von), ziel, liste[von])
@@ -206,7 +225,7 @@ export function wiederhole(training, { neueId, jetzt }) {
     planId: training.planId ?? null,
     uebungen: training.uebungen.map((u) => ({
       uebungId: u.uebungId, pauseSek: u.pauseSek ?? null, notiz: '',
-      saetze: u.saetze.map((s) => ({ id: neueId('satz-'), art: s.art, kg: null, wdh: null, sek: null, fertig: false, fertigUm: null })),
+      saetze: u.saetze.map((s) => leererSatz(s.art, neueId)),
     })),
   }
 }

@@ -1,7 +1,7 @@
 // Offline-Speicher der App. Liegt im Wurzelordner der App und gilt nur für diesen Ordner.
 
 // <fassung> Dieser Block kommt aus werkzeug/fassung.mjs, nicht von Hand ändern.
-const FASSUNG = 'e609dbc35793';
+const FASSUNG = '9dd7baa692c2';
 const DATEIEN = [
   'app.webmanifest',
   'css/app.css',
@@ -9,6 +9,7 @@ const DATEIEN = [
   'css/training.css',
   'css/uebung.css',
   'css/verlauf.css',
+  'css/workouts.css',
   'index.html',
   'js/ablauf-regeln.js',
   'js/anleitungen.js',
@@ -24,6 +25,7 @@ const DATEIEN = [
   'js/ansichten/uebungsseite.js',
   'js/ansichten/uebungswahl.js',
   'js/ansichten/verlauf.js',
+  'js/ansichten/workouts.js',
   'js/app.js',
   'js/fassung-melden.js',
   'js/pausenuhr.js',
@@ -32,6 +34,7 @@ const DATEIEN = [
   'js/speicher.js',
   'js/suche.js',
   'js/uebungen.js',
+  'js/workouts.js',
   'schriften/OFL-lexend.txt',
   'schriften/lexend.woff2',
   'symbole/symbol-180.png',

@@ -1,11 +1,10 @@
 // Sätze und Übungen des laufenden Trainings umsortieren und löschen, mit „Rückgängig“ (Regel 14).
 import { holeZurueck, loescheSatz, loescheUebung, verschiebeSatz, verschiebeUebung } from '../ablauf-regeln.js'
-import { bau, satzName, satzText } from './teile.js'
+import { bau, ordnungszeile, satzName, satzText } from './teile.js'
 
 const SPERRE_MS = 500
 
 export function ordnenansicht({ aktuelles, nenne }) {
-  const seite = document.getElementById('ordnen')
   const saetzeTitel = document.getElementById('ordnen-saetze-titel')
   const saetzeListe = document.getElementById('ordnen-saetze')
   const uebungenListe = document.getElementById('ordnen-uebungen')
@@ -48,27 +47,6 @@ export function ordnenansicht({ aktuelles, nenne }) {
     hinweis.replaceChildren(bau('span', { textContent: text }), ...(zuletzt ? [taste] : []))
   }
 
-  function zeile({ schluessel, name, angabe, stelle, anzahl, verschiebe, entferne }) {
-    const taste = (zeichen, was, tun, aus = false) => {
-      const t = bau('button', { type: 'button', textContent: zeichen, disabled: aus, onclick: tun })
-      t.setAttribute('aria-label', `${name} ${was}`)
-      return t
-    }
-    const schiebe = (um, richtung) => () => {
-      verschiebe(stelle + um)
-      // Die Zeile ist neu gezeichnet. Der Fokus bleibt bei ihr, auch am Rand.
-      const [hoch, runter] = seite.querySelector(`[data-schluessel="${CSS.escape(schluessel)}"]`).querySelectorAll('button')
-      const ziel = richtung === 'hoch' ? hoch : runter
-      ;(ziel.disabled ? (ziel === hoch ? runter : hoch) : ziel).focus({ preventScroll: true })
-    }
-    const li = bau('li', {}, bau('div', {}, bau('b', { textContent: name }), bau('span', { textContent: angabe })),
-      taste('↑', 'nach oben', schiebe(-1, 'hoch'), stelle === 0),
-      taste('↓', 'nach unten', schiebe(1, 'runter'), stelle === anzahl - 1),
-      taste('✕', 'löschen', entferne))
-    li.dataset.schluessel = schluessel
-    return li
-  }
-
   function zeichne() {
     const lauf = aktuelles()
     const { training } = lauf
@@ -79,7 +57,8 @@ export function ordnenansicht({ aktuelles, nenne }) {
     if (jetzige) {
       const { uebungId, saetze } = jetzige
       saetzeTitel.textContent = `Sätze: ${nenne(uebungId)}`
-      saetzeListe.replaceChildren(...saetze.map((satz, i) => zeile({
+      saetzeListe.replaceChildren(...saetze.map((satz, i) => ordnungszeile({
+        liste: saetzeListe,
         schluessel: satz.id, stelle: i, anzahl: saetze.length,
         name: satzName(saetze, i),
         angabe: satz.fertig ? `✓ ${satzText(satz, lauf.artVon(uebungId))}` : 'offen',
@@ -89,7 +68,8 @@ export function ordnenansicht({ aktuelles, nenne }) {
           : loesche(loescheSatz(aktuelles().training, uebungId, satz.id, gilt() ? zuletzt?.rueckgaengig : null), satzName(saetze, i))),
       })))
     }
-    uebungenListe.replaceChildren(...training.uebungen.map(({ uebungId, saetze }, i) => zeile({
+    uebungenListe.replaceChildren(...training.uebungen.map(({ uebungId, saetze }, i) => ordnungszeile({
+      liste: uebungenListe,
       schluessel: uebungId, stelle: i, anzahl: training.uebungen.length,
       name: nenne(uebungId),
       angabe: `${saetze.filter((s) => s.fertig).length} von ${saetze.length} fertig`,

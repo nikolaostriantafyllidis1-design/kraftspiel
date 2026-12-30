@@ -8,6 +8,11 @@ const TAG = new Intl.DateTimeFormat('de-DE', { day: 'numeric', month: 'long', ye
 const TAG_UND_ZEIT = new Intl.DateTimeFormat('de-DE', { day: 'numeric', month: 'long', year: 'numeric', hour: 'numeric', minute: '2-digit' })
 const trainingsText = (zahl) => (zahl === 1 ? '1 Training' : `${zahl} Trainings`)
 const uebungenText = (zahl) => (zahl === 1 ? '1 eigene Übung' : `${zahl} eigene Übungen`)
+const workoutsText = (zahl) => (zahl === 1 ? '1 Workout' : `${zahl} Workouts`)
+const reihe = new Intl.ListFormat('de', { type: 'conjunction' })
+// Zum Beispiel „2 Trainings, 1 eigene Übung und 1 Workout“
+const dazuText = ({ trainings, uebungen, workouts }) =>
+  reihe.format([trainings && trainingsText(trainings), uebungen && uebungenText(uebungen), workouts && workoutsText(workouts)].filter(Boolean))
 
 export function sicherungsansicht({ beiEingespielt }) {
   const hinweis = feld('si-hinweis')
@@ -42,10 +47,10 @@ export function sicherungsansicht({ beiEingespielt }) {
       fehler.textContent = grund.message
       return
     }
-    const { trainings, uebungen, einstellungen } = bestand
+    const { trainings, uebungen, plaene, einstellungen } = bestand
     const letzte = einstellungen.letzteSicherung ?? null
     const laeuft = trainings.some((t) => t.status === 'laeuft')
-    const leer = !trainings.length && !uebungen.length
+    const leer = !trainings.length && !uebungen.length && !plaene.length
     ausgeben.disabled = leer
     feld('si-stand').textContent = letzte ? `Letzte Sicherung: ${TAG_UND_ZEIT.format(letzte)} Uhr.` : leer ? 'Noch gibt es nichts zu sichern.' : 'Du hast noch nie gesichert.'
     datei.disabled = laeuft
@@ -93,20 +98,21 @@ export function sicherungsansicht({ beiEingespielt }) {
 
   function zeigeVorschau() {
     const z = fasseZusammen(geprueft)
-    const { neu, anders } = fuehreZusammen(bestand, geprueft)
-    const nichtsNeues = !neu.trainings && !neu.uebungen
+    const { neu, anders, andereWorkouts } = fuehreZusammen(bestand, geprueft)
+    const summe = neu.trainings + neu.uebungen + neu.workouts
+    const nichtsNeues = !summe
     const zeilen = [
       `Sicherung vom ${TAG_UND_ZEIT.format(z.erstelltUm)} Uhr`,
       z.trainings ? `${trainingsText(z.trainings)} mit ${saetzeText(z.saetze).replace('Sätze', 'Sätzen')}, ${TAG.format(z.von)}${TAG.format(z.von) === TAG.format(z.bis) ? '' : ` bis ${TAG.format(z.bis)}`}` : 'Kein fertiges Training',
       z.laufendes && 'Ein laufendes Training, es läuft danach hier weiter',
       z.eigeneUebungen && uebungenText(z.eigeneUebungen),
+      z.workouts && `${workoutsText(z.workouts)}, selbst angelegt oder geändert`,
       z.weggelassen && 'Einige Angaben kennt diese App nicht, sie fallen weg',
     ]
     feld('si-inhalt-liste').replaceChildren(...zeilen.filter(Boolean).map((text) => Object.assign(document.createElement('li'), { textContent: text })))
-    const dazu = [neu.trainings && trainingsText(neu.trainings), neu.uebungen && uebungenText(neu.uebungen)].filter(Boolean).join(' und ')
     feld('si-folge').textContent = [
-      nichtsNeues ? 'Das ist alles schon da.' : `Neu dazu ${neu.trainings + neu.uebungen === 1 ? 'kommt' : 'kommen'} ${dazu}. Was schon da ist, bleibt.`,
-      anders && `${trainingsText(anders)} ${anders === 1 ? 'steht' : 'stehen'} hier anders als in der Datei. Es gilt, was hier steht.`,
+      nichtsNeues ? 'Das ist alles schon da.' : `Neu dazu ${summe === 1 ? 'kommt' : 'kommen'} ${dazuText(neu)}. Was schon da ist, bleibt.`,
+      anders + andereWorkouts && `${reihe.format([anders && trainingsText(anders), andereWorkouts && workoutsText(andereWorkouts)].filter(Boolean))} ${anders + andereWorkouts === 1 ? 'steht' : 'stehen'} hier anders als in der Datei. Es gilt, was hier steht.`,
     ].filter(Boolean).join(' ')
     einspielen.hidden = nichtsNeues
     feld('si-nein').textContent = nichtsNeues ? 'Schließen' : 'Abbrechen'
@@ -125,8 +131,7 @@ export function sicherungsansicht({ beiEingespielt }) {
     einspielen.disabled = false
     verwirf()
     if (!ergebnis.ok) return melde('', ergebnis.grund)
-    const { trainings, uebungen } = ergebnis.neu
-    melde(`Eingespielt: ${[trainings && trainingsText(trainings), uebungen && uebungenText(uebungen)].filter(Boolean).join(' und ')}.`)
+    melde(`Eingespielt: ${dazuText(ergebnis.neu)}.`)
     await beiEingespielt()
   })
 

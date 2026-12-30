@@ -6,16 +6,17 @@ import { sicherungsansicht } from './ansichten/sicherung.js'
 import { trainingsansicht } from './ansichten/training.js'
 import { uebungswahl } from './ansichten/uebungswahl.js'
 import { verlaufsansicht } from './ansichten/verlauf.js'
+import { workoutansicht } from './ansichten/workouts.js'
 
 const reiter = [...document.querySelectorAll('nav a')]
 const bereiche = [...document.querySelectorAll('main > section')]
 
 const uebungen = uebungswahl({
   beiWahl(id, wofuer) {
-    const ziel = wofuer === 'verlauf' ? verlauf : training
+    const ziel = { training, verlauf, workout: workouts }[wofuer]
     ziel.nimmUebungAuf(id)
     // Ersetzt die Liste in der Zurück-Taste, damit sie nicht wieder dorthin führt.
-    location.replace(wofuer === 'verlauf' ? verlauf.zurueckZu() : '#training')
+    location.replace(ziel.zurueckZu?.() ?? '#training')
   },
 })
 const training = trainingsansicht({
@@ -34,6 +35,11 @@ const verlauf = verlaufsansicht({
   waehleUebung(id) { location.hash = `#verlauf-uebung/${encodeURIComponent(id)}` },
   beiAenderung: () => uebungen.lade(),
 })
+const workouts = workoutansicht({
+  findeUebung: uebungen.finde,
+  starte: training.starteWorkout,
+  waehleUebung(id) { location.hash = `#workout-uebung/${encodeURIComponent(id)}` },
+})
 const sicherung = sicherungsansicht({ beiEingespielt: () => ladeAlles(true) })
 
 // Der Bereich steht in der Adresse. So bleibt er beim Neuladen und beim Zurückgehen stehen.
@@ -41,7 +47,7 @@ const sicherung = sicherungsansicht({ beiEingespielt: () => ladeAlles(true) })
 function zeigeBereich() {
   uebungen.stelleEin(location.hash)
   const [seite] = location.hash.split('/')
-  const ziel = { '#uebung-dazu': '#uebungen', '#verlauf-uebung': '#uebungen', '#training-uebung': '#uebung' }[seite] ?? seite
+  const ziel = { '#uebung-dazu': '#uebungen', '#verlauf-uebung': '#uebungen', '#workout-uebung': '#uebungen', '#training-uebung': '#uebung', '#workout-anleitung': '#uebung' }[seite] ?? seite
   const gewaehlt = bereiche.find((b) => `#${b.id}` === ziel) ?? bereiche[0]
   for (const b of bereiche) b.hidden = b !== gewaehlt
   for (const r of reiter) {
@@ -53,6 +59,7 @@ function zeigeBereich() {
   if (geladen) {
     nurImTraining()
     verlauf.zeige(location.hash)
+    workouts.zeige(location.hash)
     sicherung.zeige(location.hash)
   }
 }
@@ -63,6 +70,7 @@ let geladen = false
 let darfSchreiben = false
 function nurImTraining() {
   if (uebungen.waehltAus() === 'verlauf' && !(darfSchreiben && verlauf.zurueckZu() !== '#verlauf')) return location.replace(location.hash.replace('-uebung/', '-training/'))
+  if (uebungen.waehltAus() === 'workout' && !darfSchreiben) return location.replace(location.hash.replace('-uebung/', '/'))
   const gebraucht = uebungen.waehltAus() === 'training' || ['#ordnen', '#einstellen', '#beenden', '#verwerfen'].includes(location.hash)
   if (gebraucht && !(darfSchreiben && training.laeuft())) location.replace('#training')
 }
@@ -88,13 +96,16 @@ const meldung = fassungMelden({
 const fenster = document.querySelector('#fenster')
 async function ladeAlles(darf) {
   darfSchreiben = darf
-  for (const teil of document.querySelectorAll('#kein-training, #vergessen, #laufendes, #vt-inhalt, #vl-ja, #si-inhalt')) teil.inert = !darfSchreiben
+  for (const teil of document.querySelectorAll('#kein-training, #vergessen, #laufendes, #vt-inhalt, #vl-ja, #si-inhalt, #wo-inhalt, #wl-ja, #wn-form, #wr-inhalt')) teil.inert = !darfSchreiben
   await uebungen.lade() // zuerst, das Training braucht die Namen eigener Übungen
+  await workouts.lade() // vor dem Training, damit die Liste schon steht, wenn die Startseite erscheint
   await training.lade(darf)
   geladen = true
   verlauf.vergiss()
+  workouts.vergiss()
   nurImTraining()
   verlauf.zeige(location.hash)
+  workouts.zeige(location.hash)
   await sicherung.lade()
 }
 const hinweis = document.createElement('span')
