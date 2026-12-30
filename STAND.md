@@ -1,12 +1,12 @@
 # Stand: Kraftspiel (Ordner Fitness-App)
 
 ## Stand (30.12.2026)
-Pakete 1 bis 11 sind fertig. **Online sind erst 1 bis 8.** 9 (Pausenuhr), 10 (Verlauf) und 11 (Sicherung) liegen nur lokal in Git, Hochladen nur auf Ansage.
+Pakete 1 bis 11 und 13 sind fertig. **Online sind erst 1 bis 8.** 9 (Pausenuhr), 10 (Verlauf), 11 (Sicherung) und 13 (Übungsseite, Liste nach Muskeln) liegen nur lokal in Git, Hochladen nur auf Ansage („Noch nicht“, 30.12.2026).
 
 Gerätetest (Halt 2) am Samsung bestanden. Alles ab Paket 4 ist nur in Edge am Laptop geprüft. Am Handy offen: Tippen bei offener Tastatur, Ton und Vibration der Pause, Bildschirm bleibt an, Teilen-Menü der Sicherung.
 
 ## Nächster Schritt
-Der Nutzer wollte nach Paket 11 aufhören. Danach: auf Ansage hochladen, dann Paket 12 (er trainiert einmal echt), dann Halt.
+Dem Nutzer die neue Übungsseite zeigen, dann Paket 14 (Workouts), 15 (Fortschritt), 16 (Fotos der Bewegung, erst drei als Probe). Aufbau im Plan, Abschnitt 9. Paket 12 (einmal echt trainieren) bleibt offen.
 
 ## Feste Regeln
 Stehen in `CLAUDE.md` und im Plan. Selbst gefüllte Lücken:
@@ -17,6 +17,7 @@ Stehen in `CLAUDE.md` und im Plan. Selbst gefüllte Lücken:
 - Beim Beenden sind eingetippte Sätze zum Mitzählen vorgewählt
 - „Fortsetzen“ wird nicht gespeichert, nach einem Neustart fragt die App wieder
 - Speichern, Verwerfen und Starten zählen in der ersten halben Sekunde nicht (Doppeltipp)
+- Texte in `js/anleitungen.js` und Figur in `koerper.js` sind selbst gemacht, nichts übernehmen
 - Verlauf speichert beim Tippen. Der letzte Satz lässt sich nicht löschen, nur das ganze Training
 - Einspielen: Steht ein Training auf dem Handy anders als in der Datei, gilt das Handy
 - Keine `id` ins Manifest, sie zeigte sonst auf die ganze Adresse
